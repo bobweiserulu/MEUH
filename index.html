@@ -413,7 +413,7 @@ function nameForm(){const old=$('usrmod');if(old)old.remove();const d=document.c
  const go=()=>{if(!i.value.trim()){toast('Entre ton nom.');return}saveUser(i.value);d.remove();toast('Bonjour '+USER+' ✓',2000);if(tab==='saisies')saisies()};
  $('usr-ok').onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};$('usr-x').onclick=()=>d.remove()}
 setTimeout(()=>{if(!USER)nameForm()},1200);
-const BUILD='2026-11-27j';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
+const BUILD='2026-11-28a';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
 let FQ=0;
 
 /* ===== 🐂 Choix de taureau : inventaire de semence + aide au choix (page retirable : tout est ici + 5 branchements marqués SEM) ===== */
@@ -528,12 +528,12 @@ function semCow(c){const ch=semChain(c),P=pedGet();
   ${bpFitHtml(f)}${beef?'<div class="mut" style="font-size:13px">Taureau de boucherie : pour une vache dont tu ne gardes pas la génisse.</div>':''}
   ${h?`<div class="mut" style="font-size:13px">À la ferme : ${escH(h)}</div>`:''}${on?`<div class="mut" style="font-size:13px">${escH(on)}</div>`:''}
   ${b.note?`<div style="font-size:13px;margin-top:2px">✚ ${escH(b.note)}</div>`:''}
-  <div class="row" style="margin-top:6px;justify-content:flex-end"><button data-semx="why" data-id="${b.id}" data-cw="${c.id}">💡 Pourquoi</button><button data-semx="use" data-id="${b.id}" class="on">❤️ Utiliser sur ${escH(c.num)}</button></div></div>`};
+  <div class="row" style="margin-top:6px;justify-content:flex-end"><button data-cmp="1" data-id="${b.id}" data-cw="${c.id}">📋 Tableau</button><button data-semx="why" data-id="${b.id}" data-cw="${c.id}">💡 Pourquoi</button><button data-semx="use" data-id="${b.id}" class="on">❤️ Utiliser sur ${escH(c.num)}</button></div></div>`};
  const none=SEM.filter(b=>(+b.doses||0)<=0);
  return `<div style="${semBox};margin-top:12px"><button data-open="${c.id}" style="float:right;min-height:40px">📋 Fiche</button><div style="font-size:18px;font-weight:800">${escH(c.num)} ${escH(c.nom||'')} <span class="mut" style="font-size:13px;font-weight:400">· ${VSHORT[kind(c)]||''}${c.lact?' · lact. '+c.lact:''}</span></div>
   <div class="mut" style="margin:6px 0 2px;font-size:12px;font-weight:600">GÉNÉALOGIE (reconstituée du fichier DSA)</div>${ped}
   <div class="mut" style="margin:10px 0 2px;font-size:12px;font-weight:600">FAIBLESSES DÉTECTÉES (classification)</div>${hxSem(c)}${cowWeakHtml(c,N)}</div>
-  ${av.some(x=>x.rk)?`<div style="${semBox};border-color:var(--gr)"><b>⭐ Meilleurs choix pour ${escH(c.num)} ${escH(c.nom||'')}</b><div class="mut" style="font-size:12px;margin-top:2px">Touche un taureau pour voir pourquoi.</div>${av.filter(x=>x.rk).map(x=>`<div data-semx="why" data-id="${x.b.id}" data-cw="${c.id}" style="margin-top:6px;padding:8px;border:1px solid var(--ln);border-radius:10px;cursor:pointer"><b>${x.rk}. ${escH(x.b.nm||x.b.code)}</b> <span style="float:right">›</span><div class="mut" style="font-size:13px">${BT[x.r.lvl<0?0:x.r.lvl].slice(0,2)} ${x.f&&x.f.help.length?escH(x.f.help.slice(0,2).join(' · ')):''}</div></div>`).join('')}</div>`:''}<h3 style="margin:14px 0 2px">Taureaux en inventaire (${av.length})</h3><div class="mut" style="font-size:12px;margin-bottom:4px">Classés du meilleur choix au moins bon : ce qui comble les faiblesses de la vache, avec le moins de parenté (🔴 en dernier, bœuf après). Le « + % » est la consanguinité estimée du veau d’après les ancêtres communs connus ; la base de la race (≈ 6 %) s’y ajoute toujours.${Object.keys(PEDX).length?'':' <b>Arbre profond non chargé</b> : seuls le père et les grands-pères sont comparés, d’où des « aucun lien » (Réglages → 📥 Holstein → 🌳 Copier la liste de l’arbre).'}</div>
+  ${av.some(x=>x.rk)?`<div style="${semBox};border-color:var(--gr)"><button data-cmp="1" data-cw="${c.id}" data-ids="${av.filter(x=>x.rk).map(x=>x.b.id).join(',')}" style="float:right;min-height:40px">📋 Tableau</button><b>⭐ Meilleurs choix pour ${escH(c.num)} ${escH(c.nom||'')}</b><div class="mut" style="font-size:12px;margin-top:2px">Touche un taureau pour voir pourquoi.</div>${av.filter(x=>x.rk).map(x=>`<div data-semx="why" data-id="${x.b.id}" data-cw="${c.id}" style="margin-top:6px;padding:8px;border:1px solid var(--ln);border-radius:10px;cursor:pointer"><b>${x.rk}. ${escH(x.b.nm||x.b.code)}</b> <span style="float:right">›</span><div class="mut" style="font-size:13px">${BT[x.r.lvl<0?0:x.r.lvl].slice(0,2)} ${x.f&&x.f.help.length?escH(x.f.help.slice(0,2).join(' · ')):''}</div></div>`).join('')}</div>`:''}<h3 style="margin:14px 0 2px">Taureaux en inventaire (${av.length})</h3><div class="mut" style="font-size:12px;margin-bottom:4px">Classés du meilleur choix au moins bon : ce qui comble les faiblesses de la vache, avec le moins de parenté (🔴 en dernier, bœuf après). Le « + % » est la consanguinité estimée du veau d’après les ancêtres communs connus ; la base de la race (≈ 6 %) s’y ajoute toujours.${Object.keys(PEDX).length?'':' <b>Arbre profond non chargé</b> : seuls le père et les grands-pères sont comparés, d’où des « aucun lien » (Réglages → 📥 Holstein → 🌳 Copier la liste de l’arbre).'}</div>
   ${SEM.some(b=>!b.pere&&!b.mgs)?'<div class="mut" style="font-size:12px;margin-bottom:4px">Parenté vérifiée avec le père et les grands-pères de la vache. Ajoute le père du taureau (✎ dans l’inventaire) pour une vérification plus complète.</div>':''}
   ${av.length?av.map(cardB).join(''):'<div class="empty">Aucun taureau avec des doses.</div>'}
   ${none.length?`<div class="mut" style="font-size:12px;margin-top:6px">Sans doses : ${none.map(b=>escH(b.nm||b.code)).join(', ')}</div>`:''}`}
@@ -963,12 +963,67 @@ function semWhy(bid,cid){const b=SEM.find(x=>x.id===bid),c=DB&&DB.cows.find(x=>x
  h+=sec(beef?'3. PARENTÉ':'5. PARENTÉ',`<div style="font-weight:700;color:${col}">${r.lvl<0?'⚪ non vérifiable (généalogie de la vache inconnue)':BTL[r.lvl]+(r.F>0?' · +'+semPct(r.F)+' de consanguinité estimée':'')}</div>`+(r.why&&r.why.length?li(r.why):'<div class="mut">Aucun ancêtre commun trouvé.</div>')
   +`<div class="mut" style="font-size:12px;margin-top:4px">${r.na!=null?'Ancêtres comparés : '+r.nb+' côté taureau, '+r.na+' côté vache. ':''}${Object.keys(PEDX).length?'':'Arbre profond non chargé : seuls le père et les grands-pères sont comparés (Réglages → 📥 Holstein → 🌳). '}${r.part?'Pedigree du taureau non chargé. ':''}La base de la race (≈ 6 %) s’ajoute toujours.</div>`);
  const o=document.createElement('div');o.id='whymod';o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:57;display:flex;align-items:flex-end;justify-content:center';
- o.innerHTML=`<div style="background:var(--bg);width:100%;max-width:560px;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));max-height:90vh;overflow:auto">${h}<div class="row" style="margin-top:14px;justify-content:flex-end"><button data-wx="prof">📊 Profil complet</button><button data-wx="use" class="on">❤️ Utiliser</button><button data-wx="x">Fermer</button></div></div>`;
+ o.innerHTML=`<div style="background:var(--bg);width:100%;max-width:560px;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));max-height:90vh;overflow:auto">${h}<div class="row" style="margin-top:14px;justify-content:flex-end"><button data-cmp="1" data-id="${b.id}" data-cw="${c.id}">📋 Tableau</button><button data-wx="prof">📊 Profil complet</button><button data-wx="use" class="on">❤️ Utiliser</button><button data-wx="x">Fermer</button></div></div>`;
  document.body.appendChild(o);
  o.onclick=ev=>{const t=ev.target.closest('[data-wx]');if(ev.target===o||(t&&t.dataset.wx==='x')){o.remove();return}if(!t)return;
   if(t.dataset.wx==='prof'){o.remove();bpModal(b)}else if(t.dataset.wx==='use'){o.remove();actForm(null,c.num,'SAIL',b.code||b.nm)}}}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-semx=why]');if(!a)return;e.preventDefault();e.stopPropagation();semWhy(a.dataset.id,a.dataset.cw)},true);
 const bpPedLine=b=>{const P=bpGet(b),pe=P&&P.ped||[],pd=[b.pere||pe[0],b.mgs||pe[1],pe[2]].filter(Boolean);return `<div class="mut" style="font-size:12px">${pd.length?'Pedigree : '+escH(pd.join(' × ')):'Pedigree non chargé'}${isBeef(b)?'':` · <a href="#" data-semx="prof" data-id="${b.id}">📊 Profil complet</a>`}</div>`};
+/* ===== 📋 Tableau comparatif : fiche de classification de la vache ↔ taureau(x) =====
+ ligne : [libellé Holstein Canada, type h (plus haut = mieux, cible 7) ou m (cible = 3e valeur), cible, index du trait chez le taureau (BPT)] */
+const CMPZ=[
+ {n:'Croupe',bc:3,R:[['Angle de la croupe','m',5,4],['Largeur aux ischions','h',7,5],['Force du rein','h',7],['Position des trochanters','m',5]]},
+ {n:'Système mammaire',bc:2,R:[['Plancher de pis','h',7],['Profondeur du pis','h',7,14],['Texture du pis','h',7],['Suspension médiane','h',7,13],['Attache avant','h',7,10],['Position trayons avant','m',5.5,15],['Hauteur attache arrière','h',7,11],['Largeur attache arrière','h',7,12],['Position trayons arrière','m',5.5,17],['Longueur des trayons','m',4.5,16]]},
+ {n:'Puissance laitière',bc:5,R:[['Stature','m',6,0],['Hauteur à l’avant-train','m',5.5],['Largeur du poitrail','h',7,1],['Profondeur du corps','m',6,2],['Structure des côtes','h',7,3],['Cote de chair','m',5]]},
+ {n:'Pieds et membres',bc:4,R:[['Angle du pied','h',7,8],['Profondeur du talon','h',7],['Qualité de l’ossature','h',7],['Vue côté-membres arrière','m',5,6],['Vue arrière membres','h',7,7],['Vue avant des membres avant','h',7],['Locomotion','h',7]]}];
+const cmpN=x=>String(x).toLowerCase().replace(/[’‘`]/g,"'").replace(/\s+/g,' ').trim();
+/* couleur d'un pointage de vache (ou de fille prévue) : g vert, y jaune, r rouge */
+const cmpC=(s,t,tg)=>s==null?'n':t==='h'?(s>=7?'g':s>=6?'y':'r'):(Math.abs(s-tg)<=1?'g':Math.abs(s-tg)<=2?'y':'r');
+/* couleur de la valeur du taureau (écarts-types) : vert = solide ou corrige la vache, jaune = neutre, rouge = faible ou aggrave */
+const cmpB=(v,t,tg,s)=>{if(typeof v!=='number')return 'n';if(t==='h')return v>=1?'g':v>=.4?'y':'r';
+ const need=s==null?0:tg-s;if(Math.abs(need)<=.5)return Math.abs(v)<=.8?'g':Math.abs(v)<=1.5?'y':'r';
+ const to=v*(need>0?1:-1);return to>=.5?'g':to>-.5?'y':'r'};
+const cmpZc=(v,bull)=>v==null?'n':bull?(v>=1?'g':v>=.3?'y':'r'):(v>=85?'g':v>=82?'y':'r');
+function cmpHtml(c,ids){const X=HX[c.natl];
+ if(!X||!X.lin)return '<div style="padding:12px;border:1px solid var(--rd);border-radius:8px;color:var(--rd)"><b>Classification non chargée pour cette vache.</b> Touche 📋 sur sa fiche (ou Réglages → 📥 Holstein → « 1b »).</div>';
+ const N=cowNeeds(c),B=ids.map(i=>SEM.find(x=>x.id===i)).filter(b=>b&&!isBeef(b)&&bpGet(b)),one=B.length===1,
+  F=B.map(b=>bpFit(b,c,N)),PR=F.map(f=>{const m={};((f&&f.pred)||[]).forEach(p=>{m[p.lb]=p});return m}),Pf=B.map(bpGet),cnt=B.map(()=>({g:0,y:0,r:0})),lin={};
+ X.lin.forEach(a=>{if(typeof a[1]==='number'&&!/-CAN$/.test(a[0]))lin[cmpN(a[0])]=a[1]});
+ const co=X.co||{},td=(t,cl)=>'<td class="cm '+cl+'">'+t+'</td>',sn=b=>escH(String(b.nm||b.code).slice(0,13));
+ let h='<div style="font-size:13px;margin-bottom:6px"><b>'+escH(c.num)+' '+escH(c.nom||'')+'</b>'+(X.cl?' · '+escH(X.cl.g+'-'+X.cl.s+'-'+X.cl.l):'')+(X.cdt?' · '+escH(X.cdt):'')+(X.clact?' · lact. '+X.clact:'')+(X.cjel?' · '+X.cjel+' j après vêlage':'')+'</div>';
+ h+='<div class="cmw">';
+ CMPZ.forEach(z=>{const zs=co[z.n];
+  h+='<table class="cmt"><thead><tr class="zh"><th>'+escH(z.n)+'</th>'+td(zs!=null?zs:'–',cmpZc(zs,0)).replace('<td','<th').replace('</td>','</th>')
+   +B.map((b,j)=>{const v=Pf[j].cp[z.bc];return '<th class="cm '+cmpZc(v,1)+'">'+sn(b)+'<br>'+fm(v)+'</th>'}).join('')+(one?'<th>Fille</th>':'')+'</tr></thead><tbody>';
+  z.R.forEach(r=>{const s=lin[cmpN(r[0])];h+='<tr><td class="tn">'+escH(r[0])+'</td>'+td(s!=null?s:'–',cmpC(s,r[1],r[2]));
+   B.forEach((b,j)=>{const v=r[3]!=null?Pf[j].l[r[3]]:null;
+    if(typeof v!=='number')h+=td('–','n');else{const cl=cmpB(v,r[1],r[2],s);cnt[j][cl]++;h+=td(fm(v),cl)}
+    if(one){const p=r[3]!=null?PR[0][BPT[r[3]].lb]:null;h+=p?td(bpFx(p.x1),cmpC(Math.round(p.x1),r[1],r[2])):td('–','n')}});
+   h+='</tr>'});
+  h+='</tbody></table>'});
+ h+='</div>';
+ if(B.length){h+='<div class="mut" style="margin:10px 0 3px;font-size:12px;font-weight:600">RÉSUMÉ</div>';
+  B.forEach((b,j)=>{let pa='';try{const r=semRisk(b,semChain(c));pa=r.lvl<0?'⚪ parenté non vérifiable':['🟢','🟡','🟠','🔴'][r.lvl]+' parenté'+(r.F>0?' +'+semPct(r.F):'')}catch(e){}
+   const f=F[j];h+='<div style="margin:4px 0;padding:6px 8px;border:1px solid var(--ln);border-radius:8px;font-size:13px"><b>'+escH(b.nm||b.code)+'</b> <span class="mut">'+(b.doses!=null?b.doses+' doses · ':'')+(Pf[j].gt?'GTPI '+Pf[j].gt+' · ':'')+'NM$ '+Pf[j].pr[3]+'</span><br>'
+    +'<span style="color:var(--gr)">🟩 '+cnt[j].g+'</span> · <span style="color:var(--ye)">🟨 '+cnt[j].y+'</span> · <span style="color:var(--rd)">🟥 '+cnt[j].r+'</span>'+(pa?' · '+pa:'')
+    +(f&&f.help&&f.help.length?'<div style="color:var(--gr)">✔ '+escH(f.help.slice(0,3).join(' · '))+'</div>':'')+(f&&f.hurt&&f.hurt.length?'<div style="color:#e08a00">⚠ '+escH(f.hurt.slice(0,3).join(' · '))+'</div>':'')+'</div>'})}
+ h+='<div class="mut" style="font-size:12px;margin-top:8px;line-height:1.45"><b>Couleurs.</b> Vache : traits « plus haut = mieux » 🟩 7 ou plus, 🟨 6, 🟥 5 ou moins ; traits « intermédiaire » (stature, angle de croupe, trayons…) 🟩 à ±1 de la cible, 🟨 à ±2, 🟥 au-delà ; zones 🟩 85+, 🟨 82-84, 🟥 sous 82. Taureau (écarts-types) : 🟩 +1 ou plus ou qui rapproche la vache de la cible, 🟨 neutre, 🟥 faible ou qui l’éloigne. « Fille » = pointage estimé de la fille avec ce taureau. « – » = non disponible. Les cibles sont mes règles de base (pas celles de Holstein Canada) ; trochanters, force du rein, ossature, talon, locomotion, plancher/texture du pis, avant-train, avant des membres et cote de chair n’existent pas dans le profil Semex du taureau.</div>';
+ return h}
+let CMP=null;
+function cmpDraw(){const o=$('cmpmod');if(!o||!CMP)return;const c=DB.cows.find(x=>x.id===CMP.cid);if(!c){o.remove();return}
+ const opts=SEM.filter(b=>!isBeef(b)&&bpGet(b)).map(b=>'<option value="'+b.id+'"'+(CMP.ids.length===1&&CMP.ids[0]===b.id?' selected':'')+'>'+escH(b.nm||b.code)+' ('+(+b.doses||0)+')</option>').join('');
+ o.innerHTML='<div style="background:var(--bg);width:100%;max-width:640px;border-radius:16px 16px 0 0;padding:12px 10px calc(14px + env(safe-area-inset-bottom,0px));max-height:94vh;overflow:auto">'
+  +'<style>#cmpmod .cmw{display:grid;grid-template-columns:1fr;gap:10px}#cmpmod .cmt{width:100%;border-collapse:collapse;font-size:13px}#cmpmod .cmt th,#cmpmod .cmt td{border:1px solid var(--ln);padding:5px 6px}#cmpmod .zh th{background:#555;color:#fff;text-align:left;font-size:13px}#cmpmod .zh th.cm{text-align:center;line-height:1.2}#cmpmod .tn{background:var(--card)}#cmpmod td.cm{text-align:center;font-weight:700;width:58px}#cmpmod .cm.g{background:#2e9d57;color:#fff}#cmpmod .cm.y{background:#f2c200;color:#1d1d1b}#cmpmod .cm.r{background:#d94b45;color:#fff}#cmpmod .cm.n{background:var(--card);color:var(--mut);font-weight:400}#cmpmod .zh th.cm.n{background:#555;color:#ddd}</style>'
+  +'<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><b style="flex:1;font-size:16px">📋 Fiche de classification</b><button data-cx="x">Fermer</button></div>'
+  +'<div class="row" style="margin:0 0 8px"><select id="cmpsel" style="flex:1;min-width:0;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--ln);background:var(--card);color:var(--tx)"><option value="">— vache seule / choisir un taureau —</option>'+opts+'</select>'+(CMP.top.length>1?'<button data-cx="top">⭐ Top '+Math.min(3,CMP.top.length)+'</button>':'')+'</div>'
+  +cmpHtml(c,CMP.ids)+'</div>'}
+function cmpModal(cid,ids,top){if(!DB||!DB.cows.find(x=>x.id===cid))return;CMP={cid,ids:(ids||[]).slice(0,3),top:(top||[]).slice(0,3)};
+ let o=$('cmpmod');if(!o){o=document.createElement('div');o.id='cmpmod';o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:58;display:flex;align-items:flex-end;justify-content:center';document.body.appendChild(o);
+  o.onclick=ev=>{if(ev.target===o||ev.target.closest('[data-cx=x]')){o.remove();return}if(ev.target.closest('[data-cx=top]')){CMP.ids=CMP.top.slice();cmpDraw()}};
+  o.onchange=ev=>{if(ev.target.id==='cmpsel'){CMP.ids=ev.target.value?[ev.target.value]:[];cmpDraw()}}}
+ cmpDraw()}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-cmp]');if(!a)return;e.preventDefault();e.stopPropagation();
+ const ids=a.dataset.ids?a.dataset.ids.split(',').filter(Boolean):(a.dataset.id?[a.dataset.id]:[]);cmpModal(a.dataset.cw,ids,a.dataset.ids?ids:[])},true);
 /* ===== fin Profils ===== */
 
 
