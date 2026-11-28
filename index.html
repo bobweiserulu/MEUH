@@ -413,7 +413,7 @@ function nameForm(){const old=$('usrmod');if(old)old.remove();const d=document.c
  const go=()=>{if(!i.value.trim()){toast('Entre ton nom.');return}saveUser(i.value);d.remove();toast('Bonjour '+USER+' ✓',2000);if(tab==='saisies')saisies()};
  $('usr-ok').onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};$('usr-x').onclick=()=>d.remove()}
 setTimeout(()=>{if(!USER)nameForm()},1200);
-const BUILD='2026-11-27i';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
+const BUILD='2026-11-27j';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
 let FQ=0;
 
 /* ===== 🐂 Choix de taureau : inventaire de semence + aide au choix (page retirable : tout est ici + 5 branchements marqués SEM) ===== */
@@ -532,7 +532,7 @@ function semCow(c){const ch=semChain(c),P=pedGet();
  const none=SEM.filter(b=>(+b.doses||0)<=0);
  return `<div style="${semBox};margin-top:12px"><button data-open="${c.id}" style="float:right;min-height:40px">📋 Fiche</button><div style="font-size:18px;font-weight:800">${escH(c.num)} ${escH(c.nom||'')} <span class="mut" style="font-size:13px;font-weight:400">· ${VSHORT[kind(c)]||''}${c.lact?' · lact. '+c.lact:''}</span></div>
   <div class="mut" style="margin:6px 0 2px;font-size:12px;font-weight:600">GÉNÉALOGIE (reconstituée du fichier DSA)</div>${ped}
-  <div class="mut" style="margin:10px 0 2px;font-size:12px;font-weight:600">POINTS À AMÉLIORER (classification)</div>${hxSem(c)}${N?`<div style="font-size:13px;margin:4px 0">${escH(needTxt(N)||'Aucune faiblesse marquée.')}</div>`:'<div class="mut" style="font-size:13px;margin:4px 0">Classification non chargée : le classement ne tient pas compte de ses faiblesses (bouton 📋 sur la fiche).</div>'}<input id="sem-cn" class="zi" style="width:100%;text-align:left;box-sizing:border-box" value="${escH(SEMC[c.id]||'')}" placeholder="ex. pattes, attache du pis, structure" autocomplete="off"></div>
+  <div class="mut" style="margin:10px 0 2px;font-size:12px;font-weight:600">FAIBLESSES DÉTECTÉES (classification)</div>${hxSem(c)}${cowWeakHtml(c,N)}</div>
   ${av.some(x=>x.rk)?`<div style="${semBox};border-color:var(--gr)"><b>⭐ Meilleurs choix pour ${escH(c.num)} ${escH(c.nom||'')}</b><div class="mut" style="font-size:12px;margin-top:2px">Touche un taureau pour voir pourquoi.</div>${av.filter(x=>x.rk).map(x=>`<div data-semx="why" data-id="${x.b.id}" data-cw="${c.id}" style="margin-top:6px;padding:8px;border:1px solid var(--ln);border-radius:10px;cursor:pointer"><b>${x.rk}. ${escH(x.b.nm||x.b.code)}</b> <span style="float:right">›</span><div class="mut" style="font-size:13px">${BT[x.r.lvl<0?0:x.r.lvl].slice(0,2)} ${x.f&&x.f.help.length?escH(x.f.help.slice(0,2).join(' · ')):''}</div></div>`).join('')}</div>`:''}<h3 style="margin:14px 0 2px">Taureaux en inventaire (${av.length})</h3><div class="mut" style="font-size:12px;margin-bottom:4px">Classés du meilleur choix au moins bon : ce qui comble les faiblesses de la vache, avec le moins de parenté (🔴 en dernier, bœuf après). Le « + % » est la consanguinité estimée du veau d’après les ancêtres communs connus ; la base de la race (≈ 6 %) s’y ajoute toujours.${Object.keys(PEDX).length?'':' <b>Arbre profond non chargé</b> : seuls le père et les grands-pères sont comparés, d’où des « aucun lien » (Réglages → 📥 Holstein → 🌳 Copier la liste de l’arbre).'}</div>
   ${SEM.some(b=>!b.pere&&!b.mgs)?'<div class="mut" style="font-size:12px;margin-bottom:4px">Parenté vérifiée avec le père et les grands-pères de la vache. Ajoute le père du taureau (✎ dans l’inventaire) pour une vérification plus complète.</div>':''}
   ${av.length?av.map(cardB).join(''):'<div class="empty">Aucun taureau avec des doses.</div>'}
@@ -715,6 +715,17 @@ function bpDam(c){const X=HX[c&&c.natl],id=X&&X.dam&&X.dam.id;if(!id||typeof HOL
  if(!BPDM||BPDM.n!==n){BPDM={n,map:{}};for(const k in HOL)BPDM.map[String(HOL[k])]=k}
  const nk=BPDM.map[String(id)],D=nk&&HX[nk];if(!D||!D.lin)return null;const L={};D.lin.forEach(a=>{if(typeof a[1]==='number'&&!/-CAN$/.test(a[0]))L[a[0]]=a[1]});return L}
 const bpFx=v=>(+v).toFixed(1).replace('.',',');
+function cowWeakHtml(c,N){
+ if(!N)return '<div style="font-size:13px;margin:4px 0;padding:8px;border-radius:8px;border:1px solid var(--rd);color:var(--rd)"><b>Classification non chargée pour cette vache.</b> Sans elle, le classement ne peut pas tenir compte de ses faiblesses. Touche 📋 sur sa fiche (ou Réglages → 📥 Holstein → « 1b » pour tout le troupeau).</div>';
+ const DAM=bpDam(c),chips=[],rows=[];
+ for(const k of ['sm','pm','pl','cr']){const cl=N.src[k]&&N.src[k].cl,gv=N.src[k]&&N.src[k].gv;if(cl==null&&gv==null)continue;const need=N.areas[k]||0,col=need>=.5?'#e08a00':(cl!=null&&cl>=85?'var(--gr)':'var(--mut)');
+  chips.push('<span style="display:inline-block;margin:2px 4px 2px 0;padding:3px 8px;border-radius:12px;border:1px solid '+col+';color:'+col+';font-size:12px;font-weight:600">'+escH(BPAN[k])+' '+(cl!=null?cl:'?')+(gv!=null?' · génomique '+gv:'')+'</span>')}
+ for(const q of N.tr.filter(q=>q.sev>0).sort((x,y)=>y.t.w*y.sev-x.t.w*x.sev).slice(0,6)){const t=q.t,hi=t.t==='hi',dm=DAM&&DAM[t.cow];
+  const cible=hi?'cible 7 ou plus':(q.s>t.tg?'trop haut, cible ≈ '+t.tg:'trop bas, cible ≈ '+t.tg),
+   fam=dm!=null&&(hi?dm<=5:Math.abs(dm-t.tg)>=2)?' · <b>sa mère aussi : '+dm+'/9</b> (défaut probablement héréditaire)':'';
+  rows.push('<div style="margin:2px 0;font-size:13px">• <b>'+escH(cap(t.lb))+' '+q.s+'/9</b> <span class="mut">('+cible+')</span>'+fam+'</div>')}
+ const g=[];if(N.ge.repro!=null&&N.ge.repro<480)g.push('fertilité');if(N.ge.sante!=null&&N.ge.sante<480)g.push('santé');if(N.ge.lon!=null&&N.ge.lon<480)g.push('longévité');
+ return '<div style="margin:4px 0">'+chips.join('')+'</div>'+(rows.length?rows.join(''):'<div style="font-size:13px;margin:2px 0;color:var(--gr)">Aucun pointage faible : rien de marqué à corriger côté conformation.</div>')+(g.length?'<div style="font-size:13px;margin:2px 0;color:#e08a00">Génétique faible : '+g.join(', ')+'</div>':'')+'<div class="mut" style="font-size:12px;margin-top:4px">Détecté automatiquement à partir de sa classification et de sa génomique : c’est ce qui sert à classer les taureaux ci-dessous.</div>'}
 function cowNeeds(c){const X=typeof HX!=='undefined'&&c&&c.natl&&HX[c.natl];if(!X)return null;
  const L={};(X.lin||[]).forEach(a=>{if(typeof a[1]==='number'&&!/-CAN$/.test(a[0]))L[a[0]]=a[1]});
  const co=X.co||{},ge=X.ge||{},areas={},src={};
