@@ -413,7 +413,7 @@ function nameForm(){const old=$('usrmod');if(old)old.remove();const d=document.c
  const go=()=>{if(!i.value.trim()){toast('Entre ton nom.');return}saveUser(i.value);d.remove();toast('Bonjour '+USER+' ✓',2000);if(tab==='saisies')saisies()};
  $('usr-ok').onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};$('usr-x').onclick=()=>d.remove()}
 setTimeout(()=>{if(!USER)nameForm()},1200);
-const BUILD='2026-11-27h';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
+const BUILD='2026-11-27i';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
 let FQ=0;
 
 /* ===== 🐂 Choix de taureau : inventaire de semence + aide au choix (page retirable : tout est ici + 5 branchements marqués SEM) ===== */
@@ -703,6 +703,18 @@ const bpLine=b=>{if(isBeef(b))return '<div class="mut" style="font-size:12px;mar
  if(!P)return `<div class="mut" style="font-size:12px;margin-top:2px">Profil non chargé · <a href="#" data-semx="prof" data-id="${b.id}">chercher</a></div>`;
  const o=bpSW(P);return `<div style="font-size:12px;margin-top:3px;line-height:1.4">${o.s.length?'<span style="color:var(--gr)">✔ '+escH(o.s.join(' · '))+'</span><br>':''}${o.w.length?'<span style="color:#e08a00">⚠ '+escH(o.w.join(' · '))+'</span><br>':''}<a href="#" data-semx="prof" data-id="${b.id}">📊 Profil complet</a></div>`};
 /* besoins d'une vache : classification (si disponible) + génomique */
+/* ===== Fille prévue (corrective mating) =====
+ héritabilités publiées des pointages linéaires (Holstein Association USA) ; écart-type phénotypique d'un pointage ≈ 1,35 point (1-9) */
+const BPH2={stat:.42,str:.31,bd:.37,df:.29,ra:.33,rw:.26,rls:.21,rlr:.11,fa:.15,fore:.29,ruh:.28,ruw:.23,cl:.24,ud:.28,ftp:.26,tl:.26,rtp:.32},BPSD=1.35;
+let BPMU=null;
+function bpMu(){const n=Object.keys(HX).length;if(BPMU&&BPMU.n===n)return BPMU.m;const sum={},cnt={};
+ for(const k in HX)((HX[k]&&HX[k].lin)||[]).forEach(a=>{if(typeof a[1]==='number'&&!/-CAN$/.test(a[0])){sum[a[0]]=(sum[a[0]]||0)+a[1];cnt[a[0]]=(cnt[a[0]]||0)+1}});
+ const m={};for(const l in sum)if(cnt[l]>=15)m[l]=sum[l]/cnt[l];BPMU={n,m};return m}
+let BPDM=null;
+function bpDam(c){const X=HX[c&&c.natl],id=X&&X.dam&&X.dam.id;if(!id||typeof HOL==='undefined')return null;const n=Object.keys(HOL).length;
+ if(!BPDM||BPDM.n!==n){BPDM={n,map:{}};for(const k in HOL)BPDM.map[String(HOL[k])]=k}
+ const nk=BPDM.map[String(id)],D=nk&&HX[nk];if(!D||!D.lin)return null;const L={};D.lin.forEach(a=>{if(typeof a[1]==='number'&&!/-CAN$/.test(a[0]))L[a[0]]=a[1]});return L}
+const bpFx=v=>(+v).toFixed(1).replace('.',',');
 function cowNeeds(c){const X=typeof HX!=='undefined'&&c&&c.natl&&HX[c.natl];if(!X)return null;
  const L={};(X.lin||[]).forEach(a=>{if(typeof a[1]==='number'&&!/-CAN$/.test(a[0]))L[a[0]]=a[1]});
  const co=X.co||{},ge=X.ge||{},areas={},src={};
@@ -901,18 +913,27 @@ function bpFit(b,c,N){const P=bpGet(b);if(!P)return null;N=N||cowNeeds(c);if(!N)
  for(const k in N.areas){const n=N.areas[k];if(n<=0)continue;const v=comp[k],x=2*n*v,sr=N.src[k]||{};fit+=x;
   const w=[sr.cl!=null&&sr.cl<82?'classée '+sr.cl+' (sous 82)':'',sr.gv!=null&&sr.gv<0?'indice génomique '+sr.gv:''].filter(Boolean).join(' ; ');
   if(v>=.7)H.push([x,BPAN[k]+' (taureau '+fm(v)+')',cap(BPAN[k])+' : vache '+w+' ; le taureau '+fm(v)+' ('+cn[k]+').']);
-  else if(v<=0)D.push([-x,BPAN[k]+' (taureau '+fm(v)+')',cap(BPAN[k])+' : vache '+w+' ; le taureau '+fm(v)+' ('+cn[k]+') : il ne corrige pas.'])}
- for(const q of N.tr){const v=P.l[q.i];
-  if(q.sev>0){const eff=v*q.dir,x=q.t.w*q.sev*eff*.8,tx=q.t.t==='hi'?'à relever':(q.dir>0?'trop bas, cible ≈ '+q.t.tg:'trop haut, cible ≈ '+q.t.tg);fit+=x;
-   const sh=q.t.lb+' '+q.s+'/9 → '+fm(v),lg=cap(q.t.lb)+' : la vache a '+q.s+'/9 ('+tx+') ; le taureau '+(v>=0?'monte':'baisse')+' ce pointage de '+sc(v)+' écart-type'+(eff>=.6?' : il le corrige.':eff<=-.3?' : il l’aggrave.':' : effet faible.');
-   if(eff>=.6)H.push([x,sh,lg]);else if(eff<=-.3)D.push([-x,sh,lg])}
-  else{const over=q.t.t==='hi'?Math.max(0,-.4-v):Math.max(0,Math.abs(v)-1.4);fit-=q.t.w*over*.5}}
+  else if(v<=-.3)D.push([-x,BPAN[k]+' (taureau '+fm(v)+')',cap(BPAN[k])+' : vache '+w+' ; le taureau '+fm(v)+' ('+cn[k]+') : il ne corrige pas.'])}
+ const MU=bpMu(),DAM=bpDam(c),pred=[],AR={stat:'pl',str:'pl',bd:'pl',df:'pl',ra:'cr',rw:'cr',rls:'pm',rlr:'pm',fa:'pm',fore:'sm',ruh:'sm',ruw:'sm',cl:'sm',ud:'sm',ftp:'sm',tl:'sm',rtp:'sm'};
+ for(const q of N.tr){const v=P.l[q.i];if(typeof v!=='number')continue;
+  const t=q.t,h2=BPH2[t.k]||.25,sdG=Math.sqrt(h2)*BPSD,mu=MU[t.cow]!=null?MU[t.cow]:(t.t==='hi'?5.5:t.tg),sd=DAM&&DAM[t.cow];
+  /* valeur génétique de la vache : son pointage (et celui de sa mère si elle est au troupeau), ramenés vers la moyenne selon l'héritabilité */
+  let b1=h2,b2=0;if(sd!=null){const den=1-.25*h2*h2;b1=(h2-.25*h2*h2)/den;b2=(.5*h2-.5*h2*h2)/den}
+  let bv=b1*(q.s-mu)+(sd!=null?b2*(sd-mu):0);
+  /* génomique de la zone (ex. pieds et membres) : compte pour moitié si elle est connue (échelle supposée : écart-type ≈ 5 points) */
+  const gv=(N.src[AR[t.k]]||{}).gv;if(gv!=null)bv=.5*bv+.5*(Math.max(-2.5,Math.min(2.5,gv/5))*sdG*.6);
+  const x0=mu+.5*bv,x1=x0+.5*v*sdG,
+   T=t.t==='hi'?7:t.tg,L=z=>t.t==='hi'?Math.pow(Math.max(0,T-z),2):Math.pow(z-T,2),m=1+Math.min(.6,(N.areas[AR[t.k]]||0)*.3),x=t.w*m*(L(x0)-L(x1));
+  fit+=x;pred.push({lb:t.lb,s:q.s,x0,x1,T,hi:t.t==='hi',x});
+  const sh=t.lb+' '+q.s+'/9 → fille '+bpFx(x0)+' → '+bpFx(x1),
+   lg=cap(t.lb)+' : la vache a '+q.s+'/9 ; fille prévue '+bpFx(x0)+'/9 avec un taureau moyen, '+bpFx(x1)+'/9 avec celui-ci (cible '+(t.t==='hi'?'7 ou plus':'≈ '+T)+')'+(x>=.8?' : il corrige.':' : il aggrave.');
+  if(x>=.8)H.push([x,sh,lg]);else if(x<=-.6)D.push([-x,sh,lg])}
  const g=N.ge,fert=(P.hl[2]+P.hl[3]+P.hl[4])/3;
  if(g.repro!=null&&g.repro<480){const n=Math.min(2,(500-g.repro)/40),x=n*fert*2.5;fit+=x;const t='fertilité (taureau '+fm(fert)+')',l='Fertilité : indice de la vache '+g.repro+' (sous 480) ; filles du taureau '+fm(fert)+' en moyenne (DPR, CCR, indice de fertilité).';if(fert>=.5)H.push([x,t,l]);else if(fert<=-.5)D.push([-x,t,l])}
  if(g.sante!=null&&g.sante<480){const n=Math.min(2,(500-g.sante)/40),x=n*(2.95-P.hl[1])/.15*.4;fit+=x;const sv=String(P.hl[1]).replace('.',','),t='cellules somatiques (SCS '+sv+')',l='Santé : indice de la vache '+g.sante+' (sous 480) ; SCS du taureau '+sv+' (plus bas = mieux).';if(P.hl[1]<=2.8)H.push([x,t,l]);else if(P.hl[1]>=3.1)D.push([-x,t,l])}
  if(g.lon!=null&&g.lon<480){const n=Math.min(2,(500-g.lon)/40),x=n*P.hl[0]*.8;fit+=x;const t='vie productive ('+fm(P.hl[0])+')',l='Longévité : indice de la vache '+g.lon+' (sous 480) ; vie productive du taureau '+fm(P.hl[0])+'.';if(P.hl[0]>=.7)H.push([x,t,l]);else if(P.hl[0]<=-.7)D.push([-x,t,l])}
  fit+=P.pr[3]/300;const so=a=>a.sort((x,y)=>y[0]-x[0]);
- return{fit,help:so(H).slice(0,4).map(x=>x[1]),hurt:so(D).slice(0,3).map(x=>x[1]),dh:H.slice(0,8),dd:D.slice(0,5)}}
+ return{fit,help:so(H).slice(0,4).map(x=>x[1]),hurt:so(D).slice(0,3).map(x=>x[1]),dh:H.slice(0,8),dd:D.slice(0,5),pred}}
 /* fenêtre « pourquoi ce taureau ? » */
 function semWhy(bid,cid){const b=SEM.find(x=>x.id===bid),c=DB&&DB.cows.find(x=>x.id===cid);if(!b||!c)return;const old=$('whymod');if(old)old.remove();
  const ch=semChain(c),N=cowNeeds(c),r=semRisk(b,ch),beef=isBeef(b),f=beef?null:bpFit(b,c,N),P=bpGet(b);
@@ -925,6 +946,8 @@ function semWhy(bid,cid){const b=SEM.find(x=>x.id===bid),c=DB&&DB.cows.find(x=>x
  else if(!P)h+=sec('2. PROFIL','<div class="mut">Profil du taureau non chargé (Inventaire → 🔄 Tout mettre à jour).</div>');
  else{h+=sec('2. CE QUE LE TAUREAU APPORTE',f&&f.dh&&f.dh.length?li(f.dh.map(x=>x[2]),'var(--gr)'):'<div class="mut">Rien de marqué sur ses faiblesses.</div>');
   if(f&&f.dd&&f.dd.length)h+=sec('3. À SURVEILLER',li(f.dd.map(x=>x[2]),'#e08a00'));
+  if(f&&f.pred&&f.pred.length){const pp=f.pred.filter(p=>Math.abs(p.x1-p.x0)>=.2).sort((u,v)=>Math.abs(v.x)-Math.abs(u.x)).slice(0,6);
+   if(pp.length)h+=sec('FILLE PRÉVUE (ESTIMATION)',li(pp.map(p=>p.lb+' : '+bpFx(p.x0)+' → '+bpFx(p.x1)+' (cible '+(p.hi?'7 ou plus':'≈ '+p.T)+')'))+'<div class="mut" style="font-size:12px;margin-top:4px">Moyenne des deux parents : la génétique de la vache est estimée à partir de son pointage (ramené vers la moyenne du troupeau selon l’héritabilité du trait) et de celui de sa mère si elle est au troupeau ; le taureau compte pour la moitié.</div>')}
   const o=bpSW(P);h+=sec('4. SES FORCES ET FAIBLESSES EN GÉNÉRAL',(o.s.length?`<div style="color:var(--gr)">✔ ${escH(o.s.join(' · '))}</div>`:'')+(o.w.length?`<div style="color:#e08a00">⚠ ${escH(o.w.join(' · '))}</div>`:'')+`<div class="mut" style="font-size:12px;margin-top:2px">GTPI ${P.gt||'?'} · NM$ ${P.pr[3]} · ${escH(P.d||'')}</div>`)}
  h+=sec(beef?'3. PARENTÉ':'5. PARENTÉ',`<div style="font-weight:700;color:${col}">${r.lvl<0?'⚪ non vérifiable (généalogie de la vache inconnue)':BTL[r.lvl]+(r.F>0?' · +'+semPct(r.F)+' de consanguinité estimée':'')}</div>`+(r.why&&r.why.length?li(r.why):'<div class="mut">Aucun ancêtre commun trouvé.</div>')
   +`<div class="mut" style="font-size:12px;margin-top:4px">${r.na!=null?'Ancêtres comparés : '+r.nb+' côté taureau, '+r.na+' côté vache. ':''}${Object.keys(PEDX).length?'':'Arbre profond non chargé : seuls le père et les grands-pères sont comparés (Réglages → 📥 Holstein → 🌳). '}${r.part?'Pedigree du taureau non chargé. ':''}La base de la race (≈ 6 %) s’ajoute toujours.</div>`);
