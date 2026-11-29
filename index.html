@@ -413,7 +413,7 @@ function nameForm(){const old=$('usrmod');if(old)old.remove();const d=document.c
  const go=()=>{if(!i.value.trim()){toast('Entre ton nom.');return}saveUser(i.value);d.remove();toast('Bonjour '+USER+' ✓',2000);if(tab==='saisies')saisies()};
  $('usr-ok').onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};$('usr-x').onclick=()=>d.remove()}
 setTimeout(()=>{if(!USER)nameForm()},1200);
-const BUILD='2026-11-28c';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
+const BUILD='2026-11-29a';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
 let FQ=0;
 
 /* ===== 🐂 Choix de taureau : inventaire de semence + aide au choix (page retirable : tout est ici + 5 branchements marqués SEM) ===== */
@@ -456,8 +456,8 @@ const semBox='border:1px solid var(--ln);border-radius:12px;background:var(--car
 
 function semences(){$('info').textContent='🐂 Choix de taureau';
  const tb=(k,t)=>`<button data-semt="${k}" class="${SEMTAB===k?'on':''}" style="flex:1;min-height:44px">${t}</button>`;
- $('m').innerHTML=`<div class="row" style="margin:6px 0">${tb('inv','📦 Inventaire')}${tb('aide','🎯 Aide au choix')}</div><div id="sem-b"></div>`;semBody()}
-function semBody(){const b=$('sem-b');if(!b)return;b.innerHTML=SEMTAB==='inv'?semInv():semAide()}
+ $('m').innerHTML=`<div class="row" style="margin:6px 0">${tb('inv','📦 Inventaire')}${tb('aide','🎯 Aide au choix')}${tb('plan','📊 Plan')}</div><div id="sem-b"></div>`;semBody()}
+function semBody(){const b=$('sem-b');if(!b)return;b.innerHTML=SEMTAB==='inv'?semInv():SEMTAB==='plan'?semPlan():semAide()}
 
 function semInv(){const tot=SEM.reduce((a,b)=>a+(+b.doses||0),0),L=[...SEM].sort((a,b)=>(a.nm||a.code).localeCompare(b.nm||b.code));
  const card=b=>{const d=+b.doses||0,col=d===0?'var(--mut)':d<=2?'#e08a00':'var(--tx)';
@@ -1154,6 +1154,38 @@ function cmpModal(cid,ids,top){if(!DB||!DB.cows.find(x=>x.id===cid))return;CMP={
  cmpDraw()}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-cmp]');if(!a)return;e.preventDefault();e.stopPropagation();
  const ids=a.dataset.ids?a.dataset.ids.split(',').filter(Boolean):(a.dataset.id?[a.dataset.id]:[]);cmpModal(a.dataset.cw,ids,a.dataset.ids?ids:[])},true);
+/* ===== 📊 Plan d'accouplements : toutes les vaches, 3 taureaux recommandés, consanguinité totale ===== */
+const SEMBASE=6;   /* base de consanguinité de la race (≈ 6 %), ajoutée au lien calculé avec les ancêtres connus */
+let PLANC=null;
+function semTop(c){const ch=semChain(c),P=pedGet(),N=cowNeeds(c),rate=b=>{const s=P.stat[semK(b.code)];return s&&s.n>=3?s.f/s.n:.5},
+ av=SEM.filter(b=>(+b.doses||0)>0&&!isBeef(b)).map(b=>({b,r:semRisk(b,ch),f:bpFit(b,c,N)}));
+ av.sort((x,y)=>(bpTot(y.f,y.r)-bpTot(x.f,x.r))||(x.r.lvl-y.r.lvl)||(rate(y.b)-rate(x.b))||(x.b.nm||x.b.code).localeCompare(y.b.nm||y.b.code));
+ return av.filter(x=>x.f&&x.f.fit!=null&&x.r.lvl<3).slice(0,3)}
+const semCons=x=>x.r.lvl<0?'?':(SEMBASE+x.r.F*100).toFixed(1).replace('.',',')+' %';
+function semPlanData(){const cows=DB.cows.filter(c=>!c.elim).sort((a,b)=>String(a.num).localeCompare(String(b.num),undefined,{numeric:true})),rows=[],use={};
+ for(const c of cows){let t=[];try{t=semTop(c)}catch(e){}rows.push({c,t});
+  t.forEach((x,i)=>{const u=use[x.b.id]||(use[x.b.id]={b:x.b,n:[0,0,0],s:0,k:0});u.n[i]++;if(x.r.lvl>=0){u.s+=x.r.F;u.k++}})}
+ return{rows,use}}
+function semPlan(){if(!DB)return '<div class="empty">Charge d’abord un fichier DSA.</div>';
+ const sig=SEM.map(b=>b.id+':'+b.doses).join()+'|'+DB.cows.length+'|'+Object.keys(LAC.r).length+'|'+Object.keys(LAC.lk).length;
+ if(!PLANC||PLANC.sig!==sig)PLANC={sig,d:semPlanData()};
+ const {rows,use}=PLANC.d,nb=SEM.filter(b=>(+b.doses||0)>0&&!isBeef(b)).length;
+ const cell=(c,x)=>{if(!x)return '<td class="pl"></td>';const col=x.r.lvl<0?'var(--mut)':SEMCOL[x.r.lvl],L=lacCow(c),B=lacBull(x.b),ip=L&&L.lpi&&B&&B.lpi?Math.round((L.lpi+B.lpi)/2):null;
+  return '<td class="pl" data-cmp="1" data-id="'+x.b.id+'" data-cw="'+c.id+'" style="border-left:4px solid '+col+'"><b>'+escH(x.b.nm||x.b.code)+'</b><br><span class="mut">'+(ip?ip+' · ':'')+semCons(x)+'</span></td>'};
+ const sec=(t,L)=>L.length?'<div style="margin:12px 0 4px;font-weight:800">'+t+' ('+L.length+')</div><table class="plt"><thead><tr><th>Vache</th><th>1er</th><th>2e</th><th>3e</th></tr></thead><tbody>'
+  +L.map(r=>'<tr><td class="pc" data-plan="'+r.c.id+'"><b>'+escH(r.c.num)+'</b><br><span class="mut">'+escH(r.c.nom||'')+'</span></td>'+[0,1,2].map(i=>cell(r.c,r.t[i])).join('')+'</tr>').join('')+'</tbody></table>':'';
+ const U=Object.values(use).sort((a,b)=>(b.n[0]+b.n[1]+b.n[2])-(a.n[0]+a.n[1]+a.n[2])),
+  sum=U.length?'<div style="margin:12px 0 4px;font-weight:800">Résumé taureaux</div><table class="plt"><thead><tr><th>Taureau</th><th>Doses</th><th>1er</th><th>2e</th><th>3e</th><th>Cons. moy.</th></tr></thead><tbody>'
+  +U.map(u=>{const d=+u.b.doses||0,warn=u.n[0]>d;return '<tr><td><b>'+escH(u.b.nm||u.b.code)+'</b></td><td'+(warn?' style="color:var(--rd);font-weight:700"':'')+'>'+d+(warn?' ⚠':'')+'</td><td>'+u.n[0]+'</td><td>'+u.n[1]+'</td><td>'+u.n[2]+'</td><td>'+(u.k?(SEMBASE+u.s/u.k*100).toFixed(1).replace('.',',')+' %':'?')+'</td></tr>'}).join('')+'</tbody></table>':'';
+ return '<style>.plt{width:100%;border-collapse:collapse;font-size:12px}.plt th{background:#555;color:#fff;text-align:left;padding:5px}.plt td{border-bottom:1px solid var(--ln);padding:5px;vertical-align:top}.plt td.pl{cursor:pointer}.plt td.pc{cursor:pointer;width:27%}</style>'
+  +'<div class="mut" style="font-size:13px;margin:6px 0">'+rows.length+' vaches et taures actives · '+nb+' taureau'+(nb>1?'x':'')+' avec doses et profil. Touche une case pour le tableau comparatif, ou la vache pour son aide au choix.</div>'
+  +'<div class="row" style="margin:6px 0"><button data-planx="copy" style="flex:1;min-height:44px">📋 Copier (texte pour tableur)</button><button data-planx="redo" style="flex:1;min-height:44px">🔄 Recalculer</button></div>'
+  +sec('Vaches',rows.filter(r=>+r.c.lact>0))+sec('Taures',rows.filter(r=>!(+r.c.lact>0)))+sum
+  +'<div class="mut" style="font-size:12px;margin-top:10px;line-height:1.45">Même classement que « 🎯 Aide au choix » : ce qui comble les faiblesses de la vache, avec le moins de parenté (🔴 exclus). Chaque case : taureau, puis « IPV de la fille » si la vache et le taureau ont leur fiche Lactanet (moyenne des deux), puis la <b>consanguinité totale ≈</b> du veau (base de la race ≈ '+SEMBASE+' % + lien avec les ancêtres connus). « ? » = généalogie de la vache inconnue. La barre de couleur : 🟢 aucun lien, 🟡 faible, 🟠 moyen. Dans le résumé, ⚠ = plus de vaches en 1er choix que de doses.</div>'}
+document.addEventListener('click',e=>{const p=e.target.closest('[data-plan]');if(p){e.preventDefault();e.stopPropagation();SEMCOW=p.dataset.plan;SEMQ='';SEMTAB='aide';semences();return}
+ const x=e.target.closest('[data-planx]');if(!x)return;e.preventDefault();e.stopPropagation();
+ if(x.dataset.planx==='redo'){PLANC=null;semBody();return}
+ if(x.dataset.planx==='copy'&&PLANC){const L=['Vache\tNom\t1er\t2e\t3e'];PLANC.d.rows.forEach(r=>{L.push([r.c.num,r.c.nom||''].concat([0,1,2].map(i=>r.t[i]?(r.t[i].b.nm||r.t[i].b.code)+' ('+semCons(r.t[i])+')':'')).join('\t'))});hxCopy(L.join('\n'),'Plan copié ✓ (colle dans un tableur)')}},true);
 /* ===== fin Profils ===== */
 
 
