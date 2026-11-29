@@ -413,7 +413,7 @@ function nameForm(){const old=$('usrmod');if(old)old.remove();const d=document.c
  const go=()=>{if(!i.value.trim()){toast('Entre ton nom.');return}saveUser(i.value);d.remove();toast('Bonjour '+USER+' ✓',2000);if(tab==='saisies')saisies()};
  $('usr-ok').onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};$('usr-x').onclick=()=>d.remove()}
 setTimeout(()=>{if(!USER)nameForm()},1200);
-const BUILD='2026-11-29a';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
+const BUILD='2026-11-29b';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
 let FQ=0;
 
 /* ===== 🐂 Choix de taureau : inventaire de semence + aide au choix (page retirable : tout est ici + 5 branchements marqués SEM) ===== */
@@ -539,7 +539,7 @@ function semCow(c){const ch=semChain(c),P=pedGet();
   ${none.length?`<div class="mut" style="font-size:12px;margin-top:6px">Sans doses : ${none.map(b=>escH(b.nm||b.code)).join(', ')}</div>`:''}`}
 
 document.addEventListener('click',e=>{
- const t=e.target.closest('[data-semt]');if(t){SEMTAB=t.dataset.semt;semences();return}
+ const t=e.target.closest('[data-semt]');if(t){semNav(t.dataset.semt,SEMCOW);semences();return}
  const b=e.target.closest('[data-semx]');if(!b)return;const a=b.dataset.semx,id=b.dataset.id,bl=SEM.find(x=>x.id===id);
  if(a==='add')semForm(null);
  else if(a==='edit'&&bl)semForm(bl);
@@ -550,7 +550,7 @@ document.addEventListener('click',e=>{
  else if((a==='inc'||a==='dec')&&bl){bl.doses=Math.max(0,(+bl.doses||0)+(a==='inc'?1:-1));saveSEM();semBody()}
  else if(a==='del'&&bl){if(SEMDEL===id){clearTimeout(SEMDELT);SEMDEL=null;SEM=SEM.filter(x=>x.id!==id);saveSEM();toast('Taureau supprimé',2000)}else{SEMDEL=id;clearTimeout(SEMDELT);SEMDELT=setTimeout(()=>{SEMDEL=null;if(tab==='semence')semBody()},3000)}semBody()}
  else if(a==='undo'){const l=SEMLOG[+b.dataset.i],x=l&&SEM.find(q=>q.id===l.id);if(l){if(x)x.doses=(+x.doses||0)+l.n;SEMLOG.splice(+b.dataset.i,1);saveSEM();semBody();toast(x?'Dose remise ✓':'Journal retiré (taureau supprimé)',2000)}}
- else if(a==='pick'){SEMCOW=id;SEMQ='';semBody();scrollTo(0,0)}
+ else if(a==='pick'){semNav(SEMTAB,id);SEMQ='';semBody();scrollTo(0,0)}
  else if(a==='use'&&bl&&SEMCOW){const c=DB.cows.find(x=>x.id===SEMCOW);if(c)actForm(null,c.num,'SAIL',bl.code||bl.nm)}});
 document.addEventListener('input',e=>{if(e.target.id==='sem-q'){SEMQ=e.target.value;const r=$('sem-r');if(r)r.innerHTML=semRes()}});
 document.addEventListener('change',e=>{if(e.target.id==='sem-cn'&&SEMCOW){const v=e.target.value.trim();if(v)SEMC[SEMCOW]=v;else delete SEMC[SEMCOW];saveSEM()}});
@@ -1182,10 +1182,15 @@ function semPlan(){if(!DB)return '<div class="empty">Charge d’abord un fichier
   +'<div class="row" style="margin:6px 0"><button data-planx="copy" style="flex:1;min-height:44px">📋 Copier (texte pour tableur)</button><button data-planx="redo" style="flex:1;min-height:44px">🔄 Recalculer</button></div>'
   +sec('Vaches',rows.filter(r=>+r.c.lact>0))+sec('Taures',rows.filter(r=>!(+r.c.lact>0)))+sum
   +'<div class="mut" style="font-size:12px;margin-top:10px;line-height:1.45">Même classement que « 🎯 Aide au choix » : ce qui comble les faiblesses de la vache, avec le moins de parenté (🔴 exclus). Chaque case : taureau, puis « IPV de la fille » si la vache et le taureau ont leur fiche Lactanet (moyenne des deux), puis la <b>consanguinité totale ≈</b> du veau (base de la race ≈ '+SEMBASE+' % + lien avec les ancêtres connus). « ? » = généalogie de la vache inconnue. La barre de couleur : 🟢 aucun lien, 🟡 faible, 🟠 moyen. Dans le résumé, ⚠ = plus de vaches en 1er choix que de doses.</div>'}
-document.addEventListener('click',e=>{const p=e.target.closest('[data-plan]');if(p){e.preventDefault();e.stopPropagation();SEMCOW=p.dataset.plan;SEMQ='';SEMTAB='aide';semences();return}
+document.addEventListener('click',e=>{const p=e.target.closest('[data-plan]');if(p){e.preventDefault();e.stopPropagation();semNav('aide',p.dataset.plan);SEMQ='';semences();return}
  const x=e.target.closest('[data-planx]');if(!x)return;e.preventDefault();e.stopPropagation();
  if(x.dataset.planx==='redo'){PLANC=null;semBody();return}
  if(x.dataset.planx==='copy'&&PLANC){const L=['Vache\tNom\t1er\t2e\t3e'];PLANC.d.rows.forEach(r=>{L.push([r.c.num,r.c.nom||''].concat([0,1,2].map(i=>r.t[i]?(r.t[i].b.nm||r.t[i].b.code)+' ('+semCons(r.t[i])+')':'')).join('\t'))});hxCopy(L.join('\n'),'Plan copié ✓ (colle dans un tableur)')}},true);
+/* ===== Bouton retour Android : ferme la fenêtre du dessus, puis remonte d'un écran dans « Choix de taureau » ===== */
+let SEMNAV=[];
+function semNav(t,c){if(t===SEMTAB&&c===SEMCOW)return false;SEMNAV.push({tab:SEMTAB,cow:SEMCOW,q:SEMQ});if(SEMNAV.length>30)SEMNAV.shift();SEMTAB=t;SEMCOW=c;return true}
+function topOv(){const L=['whymod','cmpmod','lacbulkmod','hxbulkmod','bpwebmod','bpmod','usrmod','pcmod','cpmod','menumod','evpanel'].map(i=>document.getElementById(i)).filter(Boolean);if(!L.length)return null;
+ const z=x=>parseInt(getComputedStyle(x).zIndex)||0;L.sort((a,b)=>(z(a)-z(b))||(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1));return L[L.length-1]}
 /* ===== fin Profils ===== */
 
 
@@ -1428,7 +1433,7 @@ function menuOpen(){const old=$('menumod');if(old){old.remove();return}
  d.onclick=e=>{if(e.target===d){d.remove();return}const b=e.target.closest('[data-mn]');if(!b)return;const k=b.dataset.mn;d.remove();
   if(k==='act')$('actb').click();
   else if(k==='multi'){if(!DB){toast('Charge d’abord un fichier.',2500);return}nlActStart()}
-  else if(k==='pc')pcForm();else if(k==='rap')$('t5').click();else if(k==='ins'){insOpen([])}else if(k==='sem'){if(tab!=='semence'){tabHist.push(tab);tab='semence';pushNav()}TABS.forEach(x=>$(x).classList.remove('on'));show()}else if(k==='nom')nameForm();else if(k==='upd')$('upd').click();else if(k==='set')$('gear').click()}}
+  else if(k==='pc')pcForm();else if(k==='rap')$('t5').click();else if(k==='ins'){insOpen([])}else if(k==='sem'){SEMNAV.length=0;if(tab!=='semence'){tabHist.push(tab);tab='semence';pushNav()}TABS.forEach(x=>$(x).classList.remove('on'));show()}else if(k==='nom')nameForm();else if(k==='upd')$('upd').click();else if(k==='set')$('gear').click()}}
 window.addEventListener('popstate',()=>{const m=$('menumod');if(m)m.remove()});
 $('menub').onclick=menuOpen;
 const SANTE=['Oculaire','Respiratoire','Cutané','Acétonémie','Digestif','Mammaire','Nombril','Locomoteur','Reproduction','Fumier','Divers'];
@@ -2869,6 +2874,7 @@ let inF=false,LASTLIST=[],CURID=null;const tabHist=[];
 const AppP=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;
 function back(){if(!AppP&&history.state&&history.state.f)history.back();else show()}
 function appBack(){
+ {const ov=topOv();if(ov){ov.remove();return}}
  if($('holxmod')){$('holxmod').remove();return}
  if($('semmod')){$('semmod').remove();return}
  if($('evxmod')){$('evxmod').remove();return}
@@ -2880,6 +2886,7 @@ function appBack(){
  if($('pl')){plClose();return}
  if($('vw').classList.contains('open')||$('srt').classList.contains('open')){closeDD();return}
  if(inF){back();return}
+ if(tab==='semence'&&SEMNAV.length){const p=SEMNAV.pop();SEMTAB=p.tab;SEMCOW=p.cow;SEMQ=p.q||'';semences();scrollTo(0,0);return}
  if(tab!=='fiches'){tab=tabHist.length?tabHist.pop():'fiches';hlTab();show();return}
  if(AppP&&AppP.exitApp)AppP.exitApp()}
 try{if(AppP&&AppP.addListener)AppP.addListener('backButton',appBack)}catch(e){}
