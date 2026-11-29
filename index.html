@@ -413,7 +413,7 @@ function nameForm(){const old=$('usrmod');if(old)old.remove();const d=document.c
  const go=()=>{if(!i.value.trim()){toast('Entre ton nom.');return}saveUser(i.value);d.remove();toast('Bonjour '+USER+' ✓',2000);if(tab==='saisies')saisies()};
  $('usr-ok').onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};$('usr-x').onclick=()=>d.remove()}
 setTimeout(()=>{if(!USER)nameForm()},1200);
-const BUILD='2026-11-28a';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
+const BUILD='2026-11-28b';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
 let FQ=0;
 
 /* ===== 🐂 Choix de taureau : inventaire de semence + aide au choix (page retirable : tout est ici + 5 branchements marqués SEM) ===== */
@@ -969,58 +969,152 @@ function semWhy(bid,cid){const b=SEM.find(x=>x.id===bid),c=DB&&DB.cows.find(x=>x
   if(t.dataset.wx==='prof'){o.remove();bpModal(b)}else if(t.dataset.wx==='use'){o.remove();actForm(null,c.num,'SAIL',b.code||b.nm)}}}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-semx=why]');if(!a)return;e.preventDefault();e.stopPropagation();semWhy(a.dataset.id,a.dataset.cw)},true);
 const bpPedLine=b=>{const P=bpGet(b),pe=P&&P.ped||[],pd=[b.pere||pe[0],b.mgs||pe[1],pe[2]].filter(Boolean);return `<div class="mut" style="font-size:12px">${pd.length?'Pedigree : '+escH(pd.join(' × ')):'Pedigree non chargé'}${isBeef(b)?'':` · <a href="#" data-semx="prof" data-id="${b.id}">📊 Profil complet</a>`}</div>`};
+/* ===== 🧬 Lactanet (CDN) : valeurs génétiques réelles, vache et taureau ===== */
+let LAC={r:{},lk:{}};try{LAC=JSON.parse(localStorage.getItem('dsa_lac')||'')||LAC}catch(e){}
+if(!LAC.r)LAC.r={};if(!LAC.lk)LAC.lk={};
+const saveLAC=()=>{try{localStorage.setItem('dsa_lac',JSON.stringify(LAC))}catch(e){}};
+/* Table d'interprétation Lactanet (août 2022, Holstein) : pointage moyen d'une fille de taureau à 0, et gain par tranche de 5 points */
+const LACI={'Udder Floor':[5.77,.17],'Udder Depth':[5.48,.46],'Udder Texture':[5.75,.30],'Median Suspensory':[6.45,.25],'Fore Attachment':[5.15,.46],'Front Teat Placement':[5.17,.21],'Rear Attachment Height':[6.28,.32],'Rear Attachment Width':[6.01,.26],'Rear Teat Placement':[6.44,.21],'Teat Length':[4.35,.33],
+ 'Foot Angle':[5.87,.15],'Heel Depth':[5.53,.12],'Bone Quality':[6.15,.31],'Rear Legs Side View':[4.92,.23],'Rear Legs Rear View':[5.41,.22],'Front Leg View':[5.13,.16],'Locomotion':[5.40,.15],
+ 'Stature':[6.76,.44],'Height at Front End':[4.99,.20],'Chest Width':[5.01,.21],'Body Depth':[6.02,.29],'Rib Structure':[5.22,.22],
+ 'Loin Strength':[6.03,.27],'Rump Angle':[4.66,.36],'Pin Width':[5.75,.32],'Thurl Placement':[5.04,.25]};
+/* Lecture d'une page « Genetic Evaluation Summary » de Lactanet (page en anglais ; la section Descriptive peut rester repliée) */
+function lacParse(html){
+ const doc=new DOMParser().parseFromString(html,'text/html'),txt=(doc.body?doc.body.textContent:'').replace(/\s+/g,' ');
+ const m=txt.match(/HOCAN([MF])(\d{6,})/);if(!m)return null;
+ const nk=x=>String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’`]/g,"'").replace(/\s+/g,' ').trim(),FR={};
+ ('texture du pis=Udder Texture;suspension mediane=Median Suspensory;attache avant=Fore Attachment;hauteur attache arriere=Rear Attachment Height;largeur attache arriere=Rear Attachment Width;angle du pied=Foot Angle;profondeur du talon=Heel Depth;qualite de l\'ossature=Bone Quality;vue arriere-membres arriere=Rear Legs Rear View;locomotion=Locomotion;hauteur a l\'avant-train=Height at Front End;largeur du poitrail=Chest Width;profondeur du corps=Body Depth;structure des cotes=Rib Structure;force du rein=Loin Strength;largeur aux ischions=Pin Width;plancher de pis=Udder Floor;profondeur du pis=Udder Depth;position trayons avant=Front Teat Placement;position trayons arriere=Rear Teat Placement;longueur des trayons=Teat Length;vue cote-membres arriere=Rear Legs Side View;vue des membres avant=Front Leg View;stature=Stature;angle de la croupe=Rump Angle;position du trochanter=Thurl Placement;'
+ +'systeme mammaire=Mammary System;pieds et membres=Feet & Legs;puissance laitiere=Dairy Strength;croupe=Rump;longevite et conformation=Longevity & Type;sante et bien-etre=Health & Welfare;aptitude a la traite=Milkability;impact environnemental=Environmental Impact;'
+ +'efficience du methane=Methane Efficiency;efficience alimentaire=Feed Efficiency;besoins de maintenance corporelle=Body Maintenance Requirements;duree de vie=Herd Life;resistance a la mammite=Mastitis Resistance;maladies metaboliques=Metabolic Disease Resistance;sante des onglons=Hoof Health;sante des veaux=Calf Health;persistance de lactation=Lactation Persistency;fertilite des filles=Daughter Fertility;vitesse de traite=Milking Speed;temperament de traite=Milking Temperament;aptitude au velage=Calving Ability;apt filles au velage=Daughter Calving Ability;cote de condition de chair=Body Condition Score').split(';').forEach(x=>{const i=x.indexOf('=');FR[x.slice(0,i)]=x.slice(i+1)});
+ const r={sx:m[1],reg:m[2],nm:'',d:{},cp:{},ix:{},fn:{}},h=doc.querySelector('h2.name-print');r.nm=h?h.textContent.replace(/\s+/g,' ').trim():'';
+ let q=txt.match(/\b\d{3}(HO\d{3,6})\b/);if(q&&r.sx==='M')r.code=q[1];
+ q=txt.match(/(?:Born|N[ée]e?)\s+(\d{1,2}-[^\s-]{3,5}-\d{2})/);if(q)r.born=q[1];
+ q=txt.match(/(?:LPI|IPV)\s+(\d{3,4})\s+(?:Rel|Fiab):\s*(\d+)%/);if(q){r.lpi=+q[1];r.rel=+q[2]}
+ q=txt.match(/Pro\$\s*\$?\s*(-?\d+)/);if(q)r.pro=+q[1];
+ q=txt.match(/Conformation \S+[^%]*?(?:Rel|Fiab):\s*(\d+)%/);if(q)r.crel=+q[1];
+ q=txt.match(/(?:Sire|P[èe]re):\s*(\S+)\s+(.+?)\s+\d{1,2}-[^\s-]{3,5}-\d{2}/);if(q)r.sire={id:q[1],n:q[2]};
+ q=txt.match(/(?:Dam|M[èe]re):\s*(\S+)\s+(.+?)\s+\d{1,2}-[^\s-]{3,5}-\d{2}/);if(q)r.dam={id:q[1],n:q[2]};
+ const CP=['Conformation','Mammary System','Feet & Legs','Dairy Strength','Rump'],IX=['Production','Longevity & Type','Health & Welfare','Reproduction','Milkability','Environmental Impact'];
+ for(const tr of doc.querySelectorAll('table.SummaryTable tr')){
+  const td=[...tr.children].filter(x=>x.tagName==='TD');if(td.length<2)continue;const st=td[0].querySelector('strong');if(!st)continue;
+  let lb=st.textContent.replace(/\s+/g,' ').trim();lb=FR[nk(lb)]||lb;const t1=td[1].textContent.replace(/\s+/g,' ').trim();
+  if(tr.closest('#descriptiveTraits')){const k=t1.match(/^(-?\d+)(?: ([A-Za-zÀ-ÿ]))?$/);if(!k)continue;let v=+k[1];
+   if(k[2]){const le=tr.querySelector('td.text-end.Italic'),ri=tr.querySelector('td.text-start.Italic'),L=(le?le.textContent.trim()[0]:'').toUpperCase(),R=(ri?ri.textContent.trim()[0]:'').toUpperCase(),x=k[2].toUpperCase();
+    v=x===R?Math.abs(v):x===L?-Math.abs(v):v;
+    if(lb==='Udder Floor')v=/[AR]/.test(x)?Math.abs(v):-Math.abs(v);if(lb==='Udder Depth')v=/[HS]/.test(x)?Math.abs(v):-Math.abs(v)}
+   r.d[lb]=v;continue}
+  let k=t1.match(/^(-?\d+)$/);
+  if(k&&CP.includes(lb)){r.cp[lb]=+k[1];continue}
+  if(k&&IX.includes(lb)){r.ix[lb]=+k[1];continue}
+  k=t1.match(/^(\d+)(?:\s*[A-Z]{1,3})?$/);const rl=td[2]?td[2].textContent.trim().match(/^(\d+)%$/):null;
+  if(k&&rl)r.fn[lb]=[+k[1],+rl[1]]}
+ return r}
+/* Fichier .mht (page enregistrée par Chrome) → HTML */
+function lacMht(t){if(!/multipart/i.test(t.slice(0,1500)))return t;
+ const bm=t.match(/boundary="?([^"\r\n;]+)"?/),parts=bm?t.split('--'+bm[1]):[t],p=parts.find(x=>/Content-Type:\s*text\/html/i.test(x.slice(0,700)));if(!p)return t;
+ let j=p.indexOf('\r\n\r\n'),L=4;if(j<0){j=p.indexOf('\n\n');L=2}if(j<0)return t;const hd=p.slice(0,j);let body=p.slice(j+L);
+ if(/quoted-printable/i.test(hd)){body=body.replace(/=\r?\n/g,'');try{body=new TextDecoder('utf-8').decode(Uint8Array.from(body.replace(/=([0-9A-F]{2})/gi,(x,hx)=>String.fromCharCode(parseInt(hx,16))),ch=>ch.charCodeAt(0)&255))}catch(e){}}
+ return body}
+function lacCow(c){if(!c)return null;const k=LAC.lk[c.natl];if(k&&LAC.r[k])return LAC.r[k];
+ const n=normN(c.nom);if(!n)return null;const L=Object.values(LAC.r).filter(x=>x.sx==='F'&&normN(x.nm)===n);return L.length===1?L[0]:null}
+function lacBull(b){if(!b||!b.code)return null;const k=bpKey(b.code);return Object.values(LAC.r).find(x=>x.sx==='M'&&x.code&&bpKey(x.code)===k)||null}
+function lacLink(){let n=0;for(const k in LAC.r){const r=LAC.r[k];if(r.sx!=='F'||Object.values(LAC.lk).includes(k))continue;const nn=normN(r.nm);if(!nn)continue;const L=DB.cows.filter(c=>c.natl&&normN(c.nom)===nn);if(L.length===1){LAC.lk[L[0].natl]=k;n++}}saveLAC();return n}
+async function lacImportFiles(files){let n=0,bad=0,en=0;
+ for(const f of files){try{const t=await f.text();let ok=0;
+  if(/^\s*\{/.test(t)){const d=JSON.parse(t);if(d&&d.v===1&&d.lac)for(const k in d.lac){const x=d.lac[k];if(x&&x.d&&x.sx&&x.reg){LAC.r[x.sx+x.reg]=x;n++;ok=1}}}
+  else{const r=lacParse(lacMht(t));if(r&&Object.keys(r.d).length>=10){r.dt=Date.now();LAC.r[r.sx+r.reg]=r;n++;ok=1}else if(r)en=1}
+  if(!ok)bad++}catch(e){bad++}}
+ saveLAC();const lk=lacLink();
+ return n+' fiche'+(n>1?'s':'')+' Lactanet importée'+(n>1?'s':'')+(lk?' · '+lk+' vache'+(lk>1?'s':'')+' associée'+(lk>1?'s':''):'')+(bad?' · '+bad+' fichier'+(bad>1?'s':'')+' illisible'+(bad>1?'s':'')+(en?' (page Lactanet non reconnue)':''):'')}
+/* Script Violentmonkey pour lactanetgen.ca : mémorise chaque page « Summary » ouverte, puis enregistre un fichier */
+function lacUsBody(parse){try{
+ const KEY='meuhlac',get=()=>{try{return JSON.parse(GM_getValue(KEY,'{}'))||{}}catch(e){return {}}},put=o=>GM_setValue(KEY,JSON.stringify(o));let last='';
+ const cap=()=>{if(last===location.href||!document.querySelector('h2.name-print'))return;let r=null;try{r=parse('<html>'+document.documentElement.outerHTML)}catch(e){}
+  if(!r||Object.keys(r.d).length<10)return;const S=get();r.dt=Date.now();S[r.sx+r.reg]=r;put(S);last=location.href};
+ const mk=()=>{if(!document.body)return;let o=document.getElementById('meuhlacbtn');if(!o){o=document.createElement('button');o.id='meuhlacbtn';o.style.cssText='position:fixed;right:10px;bottom:90px;z-index:2147483646;font:bold 18px sans-serif;padding:12px 16px;border-radius:24px;border:0;background:#1b6e3c;color:#fff';o.onclick=panel;document.body.appendChild(o)}o.textContent='MEUH '+Object.keys(get()).length};
+ const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ const panel=()=>{const S=get(),ks=Object.keys(S);const old=document.getElementById('meuhlacov');if(old)old.remove();const ov=document.createElement('div');ov.id='meuhlacov';
+  ov.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#fff;color:#111;padding:14px;font:16px sans-serif;overflow:auto';
+  ov.innerHTML='<div style="font-size:20px;font-weight:800">MEUH : Lactanet</div><div style="margin:8px 0">Chaque page « Summary » (vache ou taureau, en français ou en anglais) que tu ouvres est mémorisée. En mémoire : '+ks.length+'.</div><div style="font-size:14px;margin:6px 0;line-height:1.5">'+ks.map(k=>(S[k].sx==='M'?'🐂 ':'🐄 ')+esc(S[k].nm)).join('<br>')+'</div><button id="mdl" style="font-size:18px;padding:10px 14px;margin:2px">💾 Enregistrer le fichier</button> <button id="mcl" style="font-size:18px;padding:10px 14px;margin:2px">🗑 Vider</button> <button id="mx" style="font-size:18px;padding:10px 14px;margin:2px">Fermer</button><div id="mst" style="margin-top:8px"></div>';
+  document.body.appendChild(ov);const g=i=>document.getElementById(i);g('mx').onclick=()=>ov.remove();
+  g('mcl').onclick=()=>{if(confirm('Vider la mémoire ?')){put({});last='';ov.remove();mk()}};
+  g('mdl').onclick=()=>{if(!ks.length){g('mst').textContent='Rien à enregistrer.';return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,lac:S})],{type:'application/json'}));a.download='meuh-lactanet.json';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),4000);g('mst').textContent='Fichier « meuh-lactanet.json » enregistré. Retourne dans MEUH : 📥 Importer.'}};
+ mk();cap();setInterval(()=>{mk();cap()},1500)}catch(e){alert('MEUH : '+e)}}
+function lacUserscript(){return '// ==UserScript==\n// @name MEUH Lactanet\n// @match https://lactanetgen.ca/*\n// @match https://www.lactanetgen.ca/*\n// @grant GM_getValue\n// @grant GM_setValue\n// @noframes\n// @run-at document-idle\n// ==/UserScript==\n('+lacUsBody+')('+lacParse+');'}
+
 /* ===== 📋 Tableau comparatif : fiche de classification de la vache ↔ taureau(x) =====
- ligne : [libellé Holstein Canada, type h (plus haut = mieux, cible 7) ou m (cible = 3e valeur), cible, index du trait chez le taureau (BPT)] */
+ ligne : [libellé Holstein Canada, type h (plus haut = mieux) ou m (intermédiaire : cible = 3e valeur), cible, index du trait Semex (BPT), libellé Lactanet] */
 const CMPZ=[
- {n:'Croupe',bc:3,R:[['Angle de la croupe','m',5,4],['Largeur aux ischions','h',7,5],['Force du rein','h',7],['Position des trochanters','m',5]]},
- {n:'Système mammaire',bc:2,R:[['Plancher de pis','h',7],['Profondeur du pis','h',7,14],['Texture du pis','h',7],['Suspension médiane','h',7,13],['Attache avant','h',7,10],['Position trayons avant','m',5.5,15],['Hauteur attache arrière','h',7,11],['Largeur attache arrière','h',7,12],['Position trayons arrière','m',5.5,17],['Longueur des trayons','m',4.5,16]]},
- {n:'Puissance laitière',bc:5,R:[['Stature','m',6,0],['Hauteur à l’avant-train','m',5.5],['Largeur du poitrail','h',7,1],['Profondeur du corps','m',6,2],['Structure des côtes','h',7,3],['Cote de chair','m',5]]},
- {n:'Pieds et membres',bc:4,R:[['Angle du pied','h',7,8],['Profondeur du talon','h',7],['Qualité de l’ossature','h',7],['Vue côté-membres arrière','m',5,6],['Vue arrière membres','h',7,7],['Vue avant des membres avant','h',7],['Locomotion','h',7]]}];
+ {n:'Croupe',bc:3,L:'Rump',R:[['Angle de la croupe','m',5,4,'Rump Angle'],['Largeur aux ischions','h',7,5,'Pin Width'],['Force du rein','h',7,null,'Loin Strength'],['Position des trochanters','m',5,null,'Thurl Placement']]},
+ {n:'Système mammaire',bc:2,L:'Mammary System',R:[['Plancher de pis','h',7,null,'Udder Floor'],['Profondeur du pis','h',7,14,'Udder Depth'],['Texture du pis','h',7,null,'Udder Texture'],['Suspension médiane','h',7,13,'Median Suspensory'],['Attache avant','h',7,10,'Fore Attachment'],['Position trayons avant','m',5.5,15,'Front Teat Placement'],['Hauteur attache arrière','h',7,11,'Rear Attachment Height'],['Largeur attache arrière','h',7,12,'Rear Attachment Width'],['Position trayons arrière','m',5.5,17,'Rear Teat Placement'],['Longueur des trayons','m',4.5,16,'Teat Length']]},
+ {n:'Puissance laitière',bc:5,L:'Dairy Strength',R:[['Stature','m',6,0,'Stature'],['Hauteur à l’avant-train','m',5.5,null,'Height at Front End'],['Largeur du poitrail','h',7,1,'Chest Width'],['Profondeur du corps','m',6,2,'Body Depth'],['Structure des côtes','h',7,3,'Rib Structure'],['Cote de chair','m',5,null,null]]},
+ {n:'Pieds et membres',bc:4,L:'Feet & Legs',R:[['Angle du pied','h',7,8,'Foot Angle'],['Profondeur du talon','h',7,null,'Heel Depth'],['Qualité de l’ossature','h',7,null,'Bone Quality'],['Vue côté-membres arrière','m',5,6,'Rear Legs Side View'],['Vue arrière membres','h',7,7,'Rear Legs Rear View'],['Vue avant des membres avant','h',7,null,'Front Leg View'],['Locomotion','h',7,null,'Locomotion']]}];
+const CMPF=[['Herd Life','Longévité'],['Mastitis Resistance','Résistance à la mastite'],['Hoof Health','Santé des pieds'],['Metabolic Disease Resistance','Maladies métaboliques'],['Calf Health','Santé du veau'],['Daughter Fertility','Fertilité des filles'],['Lactation Persistency','Persistance de lactation'],['Milking Speed','Vitesse de traite'],['Milking Temperament','Tempérament'],['Calving Ability','Facilité de vêlage'],['Daughter Calving Ability','Vêlage des filles'],['Feed Efficiency','Efficacité alimentaire'],['Methane Efficiency','Efficacité méthane']];
 const cmpN=x=>String(x).toLowerCase().replace(/[’‘`]/g,"'").replace(/\s+/g,' ').trim();
-/* couleur d'un pointage de vache (ou de fille prévue) : g vert, y jaune, r rouge */
-const cmpC=(s,t,tg)=>s==null?'n':t==='h'?(s>=7?'g':s>=6?'y':'r'):(Math.abs(s-tg)<=1?'g':Math.abs(s-tg)<=2?'y':'r');
-/* couleur de la valeur du taureau (écarts-types) : vert = solide ou corrige la vache, jaune = neutre, rouge = faible ou aggrave */
-const cmpB=(v,t,tg,s)=>{if(typeof v!=='number')return 'n';if(t==='h')return v>=1?'g':v>=.4?'y':'r';
- const need=s==null?0:tg-s;if(Math.abs(need)<=.5)return Math.abs(v)<=.8?'g':Math.abs(v)<=1.5?'y':'r';
- const to=v*(need>0?1:-1);return to>=.5?'g':to>-.5?'y':'r'};
+const cmpSg=v=>v>0?'+'+v:String(v);
+/* couleurs : g vert, y jaune, r rouge, n aucune donnée */
+const cmpC=(s,t,tg)=>s==null?'n':t==='h'?(s>=7?'g':s>=6?'y':'r'):(Math.abs(s-tg)<=1?'g':Math.abs(s-tg)<=2?'y':'r');            /* pointage de la vache */
+const cmpB=(v,t,tg,s)=>{if(typeof v!=='number')return 'n';if(t==='h')return v>=1?'g':v>=.4?'y':'r';                                 /* taureau Semex (écarts-types) */
+ const need=s==null?0:tg-s;if(Math.abs(need)<=.5)return Math.abs(v)<=.8?'g':Math.abs(v)<=1.5?'y':'r';const to=v*(need>0?1:-1);return to>=.5?'g':to>-.5?'y':'r'};
+const cmpLE=(v,t,tg,s)=>{if(typeof v!=='number')return 'n';if(t==='h')return v>=5?'g':v>=2?'y':'r';                                  /* valeur génétique Lactanet (points, ±15) */
+ const need=s==null?0:tg-s;if(Math.abs(need)<=.5)return Math.abs(v)<=4?'g':Math.abs(v)<=7.5?'y':'r';const to=v*(need>0?1:-1);return to>=2.5?'g':to>-2.5?'y':'r'};
+const cmpLD=(p,t,tg,avg)=>p==null?'n':t==='h'?(p-avg>=.5?'g':p-avg>=.15?'y':'r'):(Math.abs(p-tg)<=1?'g':Math.abs(p-tg)<=2?'y':'r');   /* fille prévue (Lactanet) */
 const cmpZc=(v,bull)=>v==null?'n':bull?(v>=1?'g':v>=.3?'y':'r'):(v>=85?'g':v>=82?'y':'r');
-function cmpHtml(c,ids){const X=HX[c.natl];
- if(!X||!X.lin)return '<div style="padding:12px;border:1px solid var(--rd);border-radius:8px;color:var(--rd)"><b>Classification non chargée pour cette vache.</b> Touche 📋 sur sa fiche (ou Réglages → 📥 Holstein → « 1b »).</div>';
- const N=cowNeeds(c),B=ids.map(i=>SEM.find(x=>x.id===i)).filter(b=>b&&!isBeef(b)&&bpGet(b)),one=B.length===1,
-  F=B.map(b=>bpFit(b,c,N)),PR=F.map(f=>{const m={};((f&&f.pred)||[]).forEach(p=>{m[p.lb]=p});return m}),Pf=B.map(bpGet),cnt=B.map(()=>({g:0,y:0,r:0})),lin={};
- X.lin.forEach(a=>{if(typeof a[1]==='number'&&!/-CAN$/.test(a[0]))lin[cmpN(a[0])]=a[1]});
- const co=X.co||{},td=(t,cl)=>'<td class="cm '+cl+'">'+t+'</td>',sn=b=>escH(String(b.nm||b.code).slice(0,13));
- let h='<div style="font-size:13px;margin-bottom:6px"><b>'+escH(c.num)+' '+escH(c.nom||'')+'</b>'+(X.cl?' · '+escH(X.cl.g+'-'+X.cl.s+'-'+X.cl.l):'')+(X.cdt?' · '+escH(X.cdt):'')+(X.clact?' · lact. '+X.clact:'')+(X.cjel?' · '+X.cjel+' j après vêlage':'')+'</div>';
- h+='<div class="cmw">';
+const cmpZL=v=>typeof v!=='number'?'n':v>=5?'g':v>=2?'y':'r';
+const cmpFn=v=>v==null?'n':v>=103?'g':v>=98?'y':'r';
+function cmpHtml(c,ids){const X=HX[c.natl]||{},Lc=lacCow(c),safe=f=>{try{return f()}catch(e){return null}};
+ if(!X.lin&&!Lc)return '<div style="padding:12px;border:1px solid var(--rd);border-radius:8px;color:var(--rd)"><b>Aucune donnée pour cette vache.</b> Charge sa classification Holstein (📋 sur sa fiche) ou importe sa page Lactanet.</div>';
+ const N=safe(()=>cowNeeds(c)),B=ids.map(i=>SEM.find(x=>x.id===i)).filter(b=>b&&!isBeef(b)&&(bpGet(b)||lacBull(b))),one=B.length===1,
+  Lb=B.map(lacBull),Pf=B.map(b=>bpGet(b)),F=B.map(b=>safe(()=>bpFit(b,c,N))),PR=F.map(f=>{const m={};((f&&f.pred)||[]).forEach(p=>{m[p.lb]=p});return m}),cnt=B.map(()=>({g:0,y:0,r:0})),lin={};
+ (X.lin||[]).forEach(a=>{if(typeof a[1]==='number'&&!/-CAN$/.test(a[0]))lin[cmpN(a[0])]=a[1]});
+ const co=X.co||{},td=(t,cl)=>'<td class="cm '+cl+'">'+t+'</td>',sn=b=>escH(String(b.nm||b.code).slice(0,13)),th=(t,cl)=>'<th class="cm '+cl+'">'+t+'</th>';
+ let h='<div style="font-size:13px;margin-bottom:6px"><b>'+escH(c.num)+' '+escH(c.nom||'')+'</b>'+(X.cl?' · '+escH(X.cl.g+'-'+X.cl.s+'-'+X.cl.l):'')+(X.cdt?' · '+escH(X.cdt):'')+(X.clact?' · lact. '+X.clact:'')+(X.cjel?' · '+X.cjel+' j après vêlage':'')+'</div><div class="cmw">';
  CMPZ.forEach(z=>{const zs=co[z.n];
-  h+='<table class="cmt"><thead><tr class="zh"><th>'+escH(z.n)+'</th>'+td(zs!=null?zs:'–',cmpZc(zs,0)).replace('<td','<th').replace('</td>','</th>')
-   +B.map((b,j)=>{const v=Pf[j].cp[z.bc];return '<th class="cm '+cmpZc(v,1)+'">'+sn(b)+'<br>'+fm(v)+'</th>'}).join('')+(one?'<th>Fille</th>':'')+'</tr></thead><tbody>';
-  z.R.forEach(r=>{const s=lin[cmpN(r[0])];h+='<tr><td class="tn">'+escH(r[0])+'</td>'+td(s!=null?s:'–',cmpC(s,r[1],r[2]));
-   B.forEach((b,j)=>{const v=r[3]!=null?Pf[j].l[r[3]]:null;
-    if(typeof v!=='number')h+=td('–','n');else{const cl=cmpB(v,r[1],r[2],s);cnt[j][cl]++;h+=td(fm(v),cl)}
-    if(one){const p=r[3]!=null?PR[0][BPT[r[3]].lb]:null;h+=p?td(bpFx(p.x1),cmpC(Math.round(p.x1),r[1],r[2])):td('–','n')}});
+  h+='<table class="cmt"><thead><tr class="zh"><th>'+escH(z.n)+'</th>'+th(zs!=null?zs+'<br><small>fiche</small>':'–',cmpZc(zs,0))+(Lc?th(typeof Lc.cp[z.L]==='number'?cmpSg(Lc.cp[z.L])+'<br><small>gén.</small>':'–',cmpZL(Lc.cp[z.L])):'')
+   +B.map((b,j)=>{const lz=Lb[j]?Lb[j].cp[z.L]:null,sz=Pf[j]?Pf[j].cp[z.bc]:null;return Lb[j]?th(sn(b)+'<br>'+(typeof lz==='number'?cmpSg(lz):'–'),cmpZL(lz)):th(sn(b)+'<br>'+fm(sz),cmpZc(sz,1))}).join('')+(one?'<th>Fille</th>':'')+'</tr></thead><tbody>';
+  z.R.forEach(r=>{const s=lin[cmpN(r[0])],q=r[4]?LACI[r[4]]:null,cv=Lc&&r[4]?Lc.d[r[4]]:null;
+   h+='<tr><td class="tn">'+escH(r[0])+'</td>'+td(s!=null?s:'–',cmpC(s,r[1],r[2]));
+   if(Lc){let cl='n';if(typeof cv==='number')cl=r[1]==='h'?cmpLE(cv,'h'):cmpLD(q[0]+2*q[1]/5*cv,'m',r[2],q[0]);h+=td(typeof cv==='number'?cmpSg(cv):'–',cl)}
+   B.forEach((b,j)=>{let v=null,mode='';const lv=Lb[j]&&r[4]?Lb[j].d[r[4]]:undefined;
+    if(typeof lv==='number'){v=lv;mode='L'}else if(r[3]!=null&&Pf[j]&&typeof Pf[j].l[r[3]]==='number'){v=Pf[j].l[r[3]];mode='S'}
+    if(mode===''){h+=td('–','n')}else{const cl=mode==='L'?cmpLE(v,r[1],r[2],s):cmpB(v,r[1],r[2],s);cnt[j][cl]++;h+=td(mode==='L'?cmpSg(v):fm(v),cl)}
+    if(one){let p=null,cl='n';
+     if(mode==='L'&&q){p=q[0]+q[1]/5*(v+(typeof cv==='number'?cv:0));cl=cmpLD(p,r[1],r[2],q[0])}
+     else if(mode==='S'&&r[3]!=null){const pp=PR[0][BPT[r[3]].lb];if(pp){p=pp.x1;cl=cmpC(Math.round(p),r[1],r[2])}}
+     h+=p!=null?td(bpFx(p),cl):td('–','n')}});
    h+='</tr>'});
   h+='</tbody></table>'});
+ if(Lc||Lb.some(Boolean)){h+='<table class="cmt"><thead><tr class="zh"><th>Santé et fonctionnels</th>'+(Lc?th('Vache','n'):'')+B.map(b=>th(sn(b),'n')).join('')+'</tr></thead><tbody>';
+  CMPF.forEach(f=>{const cf=Lc&&Lc.fn[f[0]];h+='<tr><td class="tn">'+escH(f[1])+'</td>'+(Lc?td(cf?cf[0]:'–',cmpFn(cf&&cf[0])):'')+B.map((b,j)=>{const x=Lb[j]&&Lb[j].fn[f[0]];return td(x?x[0]:'–',cmpFn(x&&x[0]))}).join('')+'</tr>'});
+  h+='</tbody></table>'}
  h+='</div>';
  if(B.length){h+='<div class="mut" style="margin:10px 0 3px;font-size:12px;font-weight:600">RÉSUMÉ</div>';
   B.forEach((b,j)=>{let pa='';try{const r=semRisk(b,semChain(c));pa=r.lvl<0?'⚪ parenté non vérifiable':['🟢','🟡','🟠','🔴'][r.lvl]+' parenté'+(r.F>0?' +'+semPct(r.F):'')}catch(e){}
-   const f=F[j];h+='<div style="margin:4px 0;padding:6px 8px;border:1px solid var(--ln);border-radius:8px;font-size:13px"><b>'+escH(b.nm||b.code)+'</b> <span class="mut">'+(b.doses!=null?b.doses+' doses · ':'')+(Pf[j].gt?'GTPI '+Pf[j].gt+' · ':'')+'NM$ '+Pf[j].pr[3]+'</span><br>'
+   const f=F[j],L=Lb[j];h+='<div style="margin:4px 0;padding:6px 8px;border:1px solid var(--ln);border-radius:8px;font-size:13px"><b>'+escH(b.nm||b.code)+'</b> <span class="mut">'+(b.doses!=null?b.doses+' doses · ':'')+(L&&L.lpi?'LPI '+L.lpi+' · ':'')+(L&&L.pro?'Pro$ '+L.pro+' · ':'')+(Pf[j]?(Pf[j].gt?'GTPI '+Pf[j].gt+' · ':'')+'NM$ '+Pf[j].pr[3]:'')+'</span><br>'
     +'<span style="color:var(--gr)">🟩 '+cnt[j].g+'</span> · <span style="color:var(--ye)">🟨 '+cnt[j].y+'</span> · <span style="color:var(--rd)">🟥 '+cnt[j].r+'</span>'+(pa?' · '+pa:'')
     +(f&&f.help&&f.help.length?'<div style="color:var(--gr)">✔ '+escH(f.help.slice(0,3).join(' · '))+'</div>':'')+(f&&f.hurt&&f.hurt.length?'<div style="color:#e08a00">⚠ '+escH(f.hurt.slice(0,3).join(' · '))+'</div>':'')+'</div>'})}
- h+='<div class="mut" style="font-size:12px;margin-top:8px;line-height:1.45"><b>Couleurs.</b> Vache : traits « plus haut = mieux » 🟩 7 ou plus, 🟨 6, 🟥 5 ou moins ; traits « intermédiaire » (stature, angle de croupe, trayons…) 🟩 à ±1 de la cible, 🟨 à ±2, 🟥 au-delà ; zones 🟩 85+, 🟨 82-84, 🟥 sous 82. Taureau (écarts-types) : 🟩 +1 ou plus ou qui rapproche la vache de la cible, 🟨 neutre, 🟥 faible ou qui l’éloigne. « Fille » = pointage estimé de la fille avec ce taureau. « – » = non disponible. Les cibles sont mes règles de base (pas celles de Holstein Canada) ; trochanters, force du rein, ossature, talon, locomotion, plancher/texture du pis, avant-train, avant des membres et cote de chair n’existent pas dans le profil Semex du taureau.</div>';
+ h+='<div class="mut" style="font-size:13px;margin-top:8px">Lactanet : vache '+(Lc?'✓ '+escH(Lc.nm):'✗ pas encore importée')+' · taureaux '+Lb.filter(Boolean).length+' / '+B.length+'</div>';
+ h+='<div class="mut" style="font-size:12px;margin-top:8px;line-height:1.45"><b>Couleurs.</b> <i>Fiche de la vache</i> : traits « plus haut = mieux » 🟩 7+, 🟨 6, 🟥 5 ou moins ; traits « intermédiaire » 🟩 à ±1 de la cible, 🟨 ±2, 🟥 au-delà ; zones 🟩 85+, 🟨 82-84, 🟥 sous 82. <i>Valeurs génétiques Lactanet</i> (« gén. » et taureaux, entiers de −15 à +15) : 🟩 +5 ou plus ou qui rapproche la vache de la cible, 🟨 +2 à +4 ou neutre, 🟥 faible ou qui l’éloigne. Les valeurs Semex (une décimale, ex. +1,2) restent utilisées quand Lactanet manque. <i>Fille</i> : pointage attendu (table officielle Lactanet 2022 : moyenne + gain × (taureau + vache)) ; 🟩 au moins +0,5 point sous la moyenne de la race, 🟨 +0,15 à +0,5, 🟥 moins ; traits intermédiaires : proximité de la cible. Sans fiche Lactanet de la vache, la fille est calculée avec une vache moyenne. Santé : 🟩 103+, 🟨 98-102, 🟥 97 ou moins. « – » = non disponible. Les cibles sont mes règles de base, pas celles de Holstein Canada.</div>';
  return h}
 let CMP=null;
 function cmpDraw(){const o=$('cmpmod');if(!o||!CMP)return;const c=DB.cows.find(x=>x.id===CMP.cid);if(!c){o.remove();return}
- const opts=SEM.filter(b=>!isBeef(b)&&bpGet(b)).map(b=>'<option value="'+b.id+'"'+(CMP.ids.length===1&&CMP.ids[0]===b.id?' selected':'')+'>'+escH(b.nm||b.code)+' ('+(+b.doses||0)+')</option>').join('');
+ const opts=SEM.filter(b=>!isBeef(b)&&(bpGet(b)||lacBull(b))).map(b=>'<option value="'+b.id+'"'+(CMP.ids.length===1&&CMP.ids[0]===b.id?' selected':'')+'>'+escH(b.nm||b.code)+' ('+(+b.doses||0)+')'+(lacBull(b)?' ✓L':'')+'</option>').join('');
+ const un=lacCow(c)?[]:Object.keys(LAC.r).filter(k=>LAC.r[k].sx==='F'&&!Object.values(LAC.lk).includes(k)),
+  lk=un.length?'<div class="row" style="margin:8px 0 0"><span class="mut" style="font-size:13px">Associer une fiche Lactanet importée à cette vache :</span><select data-lk="1" style="flex:1;min-width:0;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--ln);background:var(--card);color:var(--tx)"><option value="">— choisir —</option>'+un.map(k=>'<option value="'+k+'">'+escH(LAC.r[k].nm)+'</option>').join('')+'</select></div>':'';
  o.innerHTML='<div style="background:var(--bg);width:100%;max-width:640px;border-radius:16px 16px 0 0;padding:12px 10px calc(14px + env(safe-area-inset-bottom,0px));max-height:94vh;overflow:auto">'
-  +'<style>#cmpmod .cmw{display:grid;grid-template-columns:1fr;gap:10px}#cmpmod .cmt{width:100%;border-collapse:collapse;font-size:13px}#cmpmod .cmt th,#cmpmod .cmt td{border:1px solid var(--ln);padding:5px 6px}#cmpmod .zh th{background:#555;color:#fff;text-align:left;font-size:13px}#cmpmod .zh th.cm{text-align:center;line-height:1.2}#cmpmod .tn{background:var(--card)}#cmpmod td.cm{text-align:center;font-weight:700;width:58px}#cmpmod .cm.g{background:#2e9d57;color:#fff}#cmpmod .cm.y{background:#f2c200;color:#1d1d1b}#cmpmod .cm.r{background:#d94b45;color:#fff}#cmpmod .cm.n{background:var(--card);color:var(--mut);font-weight:400}#cmpmod .zh th.cm.n{background:#555;color:#ddd}</style>'
+  +'<style>#cmpmod .cmw{display:grid;grid-template-columns:1fr;gap:10px}#cmpmod .cmt{width:100%;border-collapse:collapse;font-size:13px}#cmpmod .cmt th,#cmpmod .cmt td{border:1px solid var(--ln);padding:5px 5px}#cmpmod .zh th{background:#555;color:#fff;text-align:left;font-size:13px}#cmpmod .zh th.cm{text-align:center;line-height:1.15}#cmpmod small{font-weight:400;font-size:10px;opacity:.85}#cmpmod .tn{background:var(--card)}#cmpmod td.cm{text-align:center;font-weight:700;width:52px}#cmpmod .cm.g{background:#2e9d57;color:#fff}#cmpmod .cm.y{background:#f2c200;color:#1d1d1b}#cmpmod .cm.r{background:#d94b45;color:#fff}#cmpmod .cm.n{background:var(--card);color:var(--mut);font-weight:400}#cmpmod .zh th.cm.n{background:#555;color:#ddd}</style>'
   +'<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><b style="flex:1;font-size:16px">📋 Fiche de classification</b><button data-cx="x">Fermer</button></div>'
   +'<div class="row" style="margin:0 0 8px"><select id="cmpsel" style="flex:1;min-width:0;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--ln);background:var(--card);color:var(--tx)"><option value="">— vache seule / choisir un taureau —</option>'+opts+'</select>'+(CMP.top.length>1?'<button data-cx="top">⭐ Top '+Math.min(3,CMP.top.length)+'</button>':'')+'</div>'
-  +cmpHtml(c,CMP.ids)+'</div>'}
+  +cmpHtml(c,CMP.ids)
+  +'<div class="row" style="margin:10px 0 0"><button data-cx="imp" style="flex:1;min-height:44px">📥 Importer Lactanet</button><button data-cx="us" style="flex:1;min-height:44px">📋 Script Lactanet</button></div>'+lk+'<div id="cmpmsg" style="margin:6px 0;font-weight:600"></div></div>'}
 function cmpModal(cid,ids,top){if(!DB||!DB.cows.find(x=>x.id===cid))return;CMP={cid,ids:(ids||[]).slice(0,3),top:(top||[]).slice(0,3)};
  let o=$('cmpmod');if(!o){o=document.createElement('div');o.id='cmpmod';o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:58;display:flex;align-items:flex-end;justify-content:center';document.body.appendChild(o);
-  o.onclick=ev=>{if(ev.target===o||ev.target.closest('[data-cx=x]')){o.remove();return}if(ev.target.closest('[data-cx=top]')){CMP.ids=CMP.top.slice();cmpDraw()}};
-  o.onchange=ev=>{if(ev.target.id==='cmpsel'){CMP.ids=ev.target.value?[ev.target.value]:[];cmpDraw()}}}
+  o.onclick=ev=>{if(ev.target===o||ev.target.closest('[data-cx=x]')){o.remove();return}
+   if(ev.target.closest('[data-cx=top]')){CMP.ids=CMP.top.slice();cmpDraw();return}
+   if(ev.target.closest('[data-cx=us]')){hxCopy(lacUserscript(),'Script Lactanet copié ✓');return}
+   if(ev.target.closest('[data-cx=imp]')){const fi=document.createElement('input');fi.type='file';fi.multiple=true;fi.accept='.mht,.mhtml,.html,.htm,.json';fi.onchange=async()=>{if(!fi.files.length)return;const m=await lacImportFiles([...fi.files]);cmpDraw();const e=$('cmpmsg');if(e)e.textContent=m};fi.click()}};
+  o.onchange=ev=>{if(ev.target.id==='cmpsel'){CMP.ids=ev.target.value?[ev.target.value]:[];cmpDraw()}
+   else if(ev.target.dataset&&ev.target.dataset.lk&&ev.target.value){const c=DB.cows.find(x=>x.id===CMP.cid);if(c&&c.natl){LAC.lk[c.natl]=ev.target.value;saveLAC();cmpDraw()}}}}
  cmpDraw()}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-cmp]');if(!a)return;e.preventDefault();e.stopPropagation();
  const ids=a.dataset.ids?a.dataset.ids.split(',').filter(Boolean):(a.dataset.id?[a.dataset.id]:[]);cmpModal(a.dataset.cw,ids,a.dataset.ids?ids:[])},true);
