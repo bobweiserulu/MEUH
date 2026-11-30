@@ -413,7 +413,7 @@ function nameForm(){const old=$('usrmod');if(old)old.remove();const d=document.c
  const go=()=>{if(!i.value.trim()){toast('Entre ton nom.');return}saveUser(i.value);d.remove();toast('Bonjour '+USER+' ✓',2000);if(tab==='saisies')saisies()};
  $('usr-ok').onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};$('usr-x').onclick=()=>d.remove()}
 setTimeout(()=>{if(!USER)nameForm()},1200);
-const BUILD='2026-11-30b';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
+const BUILD='2026-11-30c';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
 let FQ=0;
 
 /* ===== 🐂 Choix de taureau : inventaire de semence + aide au choix (page retirable : tout est ici + 5 branchements marqués SEM) ===== */
@@ -999,8 +999,9 @@ function lacParse(html){
  q=txt.match(/(?:LPI|IPV)\s+(\d{3,4})\s+(?:Rel|Fiab):\s*(\d+)%/);if(q){r.lpi=+q[1];r.rel=+q[2]}
  q=txt.match(/Pro\$\s*\$?\s*(-?\d+)/);if(q)r.pro=+q[1];
  q=txt.match(/Conformation \S+[^%]*?(?:Rel|Fiab):\s*(\d+)%/);if(q)r.crel=+q[1];
- q=txt.match(/(?:Sire|P[èe]re):\s*(\S+)\s+(.+?)\s+\d{1,2}-[^\s-]{3,5}-\d{2}/);if(q)r.sire={id:q[1],n:q[2]};
- q=txt.match(/(?:Dam|M[èe]re):\s*(\S+)\s+(.+?)\s+\d{1,2}-[^\s-]{3,5}-\d{2}/);if(q)r.dam={id:q[1],n:q[2]};
+ const fl=x=>parseFloat(String(x).replace(',','.')),AN=lab=>{const m=txt.match(new RegExp('(?:'+lab+'):\\s*(\\S+)\\s+(.+?)\\s+\\d{1,2}-[^\\s-]{3,5}-\\d{2}(?:\\s+(\\d+(?:[.,]\\d+)?)\\s*%)?'));return m?{id:m[1],n:m[2],inb:m[3]!=null?fl(m[3]):null}:null};
+ q=txt.match(/(?:INB|CON)\s+(\d+(?:[.,]\d+)?)\s*%/);if(q)r.inb=fl(q[1]);
+ q=AN('Sire|P[èe]re');if(q)r.sire=q;q=AN('Dam|M[èe]re');if(q)r.dam=q;q=AN('MGS|GPM');if(q)r.mgs=q;
  const CP=['Conformation','Mammary System','Feet & Legs','Dairy Strength','Rump'],IX=['Production','Longevity & Type','Health & Welfare','Reproduction','Milkability','Environmental Impact'];
  for(const tr of doc.querySelectorAll('table.SummaryTable tr')){
   const td=[...tr.children].filter(x=>x.tagName==='TD');if(td.length<2)continue;const st=td[0].querySelector('strong');if(!st)continue;
@@ -1215,6 +1216,32 @@ document.addEventListener('click',e=>{const p=e.target.closest('[data-plan]');if
  const x=e.target.closest('[data-planx]');if(!x)return;e.preventDefault();e.stopPropagation();
  if(x.dataset.planx==='redo'){PLANC=null;semBody();return}
  if(x.dataset.planx==='copy'&&PLANC){const L=['Vache\tNom\t1er\t2e\t3e'];PLANC.d.rows.forEach(r=>{L.push([r.c.num,r.c.nom||''].concat([0,1,2].map(i=>r.t[i]?(r.t[i].b.nm||r.t[i].b.code)+' ('+semCons(r.t[i])+')':'')).join('\t'))});hxCopy(L.join('\n'),'Plan copié ✓ (colle dans un tableur)')}},true);
+/* ===== 📏 Vérifier notre consanguinité avec la vraie valeur Lactanet (INB, arbre national complet depuis 1950) ===== */
+function pxCheckLac(){const G=PXG||(PXG=pxBuild()),rows=[];let withInb=0;
+ for(const k in LAC.r){const rec=LAC.r[k];if(typeof rec.inb!=='number')continue;withInb++;let ck=null;
+  if(rec.sx==='F'){const c=DB.cows.find(x=>String(x.natl)===rec.reg||LAC.lk[x.natl]===k);if(c)ck=pxCowKey(c)}
+  else{const b=SEM.find(x=>lacBull(x)===rec);if(b)ck=pxBull(G,b)}
+  const nd=ck&&G.g[ck];if(!nd||!nd.s||!nd.d)continue;rows.push({nm:rec.nm,sx:rec.sx,real:rec.inb,s:nd.s,d:nd.d,na:pxAnc(G.g,ck,9).size})}
+ const T=PXT,mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;rows.forEach(r=>{r.mod=pxKin(G,r.s,r.d)*100});
+ const sub=rows.filter(r=>r.na>=15);let best=null;
+ if(sub.length>=3){for(let t=0;t<=0.1201;t+=0.0025){PXT=t;const bias=mean(sub.map(r=>pxKin(G,r.s,r.d)*100-r.real));if(!best||Math.abs(bias)<Math.abs(best.bias))best={t:+t.toFixed(4),bias}}PXT=T;pxKin(G,rows[0].s,rows[0].d)}
+ const st=A=>{const n=A.length;if(!n)return null;const mr=mean(A.map(r=>r.real)),mm=mean(A.map(r=>r.mod)),mae=mean(A.map(r=>Math.abs(r.mod-r.real)));let sxy=0,sxx=0,syy=0;A.forEach(r=>{sxy+=(r.real-mr)*(r.mod-mm);sxx+=(r.real-mr)**2;syy+=(r.mod-mm)**2});return{n,mr,mm,mae,r:sxx&&syy?sxy/Math.sqrt(sxx*syy):null}},
+  med=a=>{const b=a.slice().sort((x,y)=>x-y);return b.length?b[Math.floor(b.length/2)]:0};
+ return{rows,withInb,all:st(rows),deep:st(sub),best,T,medAnc:med(rows.map(r=>r.na))}}
+function pxCheckModal(){const old=$('chkmod');if(old)old.remove();const o=document.createElement('div');o.id='chkmod';o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:58;display:flex;align-items:flex-end;justify-content:center';
+ let R=null,err='';try{R=pxCheckLac()}catch(e){err=e&&e.message||String(e)}
+ const f=x=>(x==null?'–':x.toFixed(1).replace('.',',')+' %'),p=(R&&R.all)||null;let h='<div style="background:var(--bg);width:100%;max-width:600px;border-radius:16px 16px 0 0;padding:14px 12px calc(14px + env(safe-area-inset-bottom,0px));max-height:94vh;overflow:auto"><div style="display:flex;align-items:center"><b style="flex:1;font-size:17px">📏 Consanguinité : notre calcul vs Lactanet</b><button data-chk="x">Fermer</button></div>';
+ if(err)h+='<div style="color:var(--rd);margin:8px 0">Erreur : '+escH(err)+'</div>';
+ else if(!R.rows.length)h+='<div style="margin:8px 0;line-height:1.5">Aucun animal comparable. <b>'+R.withInb+'</b> fiche'+(R.withInb>1?'s':'')+' Lactanet avec consanguinité (INB) en mémoire. Il faut des fiches lues avec le script mis à jour (cochez « Relire aussi les fiches déjà en mémoire ») <u>et</u> l’arbre du père et de la mère de l’animal (🌳 ou fichier DSA).</div>';
+ else{const d=R.deep||p,diff=p.mm-p.mr;
+  h+='<div style="margin:8px 0;line-height:1.55"><b>'+R.rows.length+'</b> animaux comparés (sur '+R.withInb+' fiches avec INB). Pour chacun, Lactanet donne sa <b>vraie</b> consanguinité (arbre national complet) ; on la recalcule avec l’arbre de l’app (père × mère).<br>Lactanet : <b>'+f(p.mr)+'</b> en moyenne · app : <b>'+f(p.mm)+'</b> (base commune '+(R.T*100).toFixed(1).replace('.',',')+' %) · erreur moyenne ±'+f(p.mae).replace(' %','')+' points'+(p.r!=null?' · corrélation '+p.r.toFixed(2).replace('.',','):'')+'.<br>Arbre : médiane <b>'+R.medAnc+'</b> ancêtres connus (un arbre de 6 générations en compte 126).</div>'
+   +'<div style="margin:8px 0;padding:8px;border-radius:8px;border:1px solid var(--ln);line-height:1.5">'
+   +(Math.abs(diff)<1?'✅ L’écart moyen est faible : le calcul est réaliste pour ces animaux.':diff<0?'⚠️ Le calcul est trop bas de <b>'+Math.abs(diff).toFixed(1).replace('.',',')+' points</b> : l’arbre est trop court (les ancêtres communs plus anciens manquent) ou la base commune est trop basse.':'⚠️ Le calcul est trop haut de <b>'+diff.toFixed(1).replace('.',',')+' points</b> : la base commune est trop haute.')
+   +(R.best&&Math.abs(R.best.t-R.T)>=0.004?'<div style="margin-top:6px">Base commune qui annule l’écart moyen (arbres d’au moins 15 ancêtres) : <b>'+(R.best.t*100).toFixed(1).replace('.',',')+' %</b>. <button data-chk="apply" data-t="'+R.best.t+'" style="min-height:40px">Appliquer</button></div>':'')
+   +'<div class="mut" style="font-size:12px;margin-top:6px">Une base plus haute corrige la moyenne mais pas le classement des taureaux : pour des résultats justes, il faut aussi un arbre plus profond (Réglages → 📥 Holstein → 🌳, à répéter pour descendre de 4 générations à chaque passage).</div></div>'
+   +'<table class="plt" style="margin-top:6px"><thead><tr><th>Animal</th><th>Lactanet</th><th>App</th><th>Ancêtres</th></tr></thead><tbody>'+R.rows.slice().sort((a,b)=>Math.abs(b.mod-b.real)-Math.abs(a.mod-a.real)).slice(0,25).map(r=>'<tr><td>'+(r.sx==='M'?'🐂 ':'')+escH(r.nm)+'</td><td>'+f(r.real)+'</td><td>'+f(r.mod)+'</td><td>'+r.na+'</td></tr>').join('')+'</tbody></table><div class="mut" style="font-size:12px;margin-top:4px">Les 25 plus gros écarts.</div>'}
+ o.innerHTML=PLCSS+h+'</div>';document.body.appendChild(o);
+ o.onclick=ev=>{const b=ev.target.closest('[data-chk]');if(ev.target===o||(b&&b.dataset.chk==='x')){o.remove();return}if(b&&b.dataset.chk==='apply'){PXT=+b.dataset.t;savePXT();PXG=null;PLANC=null;toast('Base commune réglée à '+(PXT*100).toFixed(1).replace('.',',')+' %',2500);pxCheckModal()}}}
 /* ===== Animaux sans classification, critères spécifiques, couverture de l'arbre ===== */
 let CRIT={rules:[{trait:'Calving Ability',min:101,who:'taures'}],veaux:false};try{const x=JSON.parse(localStorage.getItem('dsa_crit')||'');if(x&&Array.isArray(x.rules))CRIT=Object.assign({veaux:false},x)}catch(e){}
 const saveCRIT=()=>{try{localStorage.setItem('dsa_crit',JSON.stringify(CRIT))}catch(e){}};
@@ -1277,13 +1304,13 @@ function semMissing(){if(!DB)return '';
   +ln(!lcTodo,'Lactanet des vaches : '+(lcTodo?lcTodo+' à lire':'rien de nouveau')+(lcMiss.length?' <span class="mut">· '+lcMiss.length+' introuvable'+(lcMiss.length>1?'s':'')+' chez Lactanet (non enregistrées ou non évaluées)</span>':''),['lac','🧬 Lactanet'])
   +ln(!noBP.length,'Profils Semex des taureaux (nécessaires au classement) : '+(noBP.length?noBP.length+' sans : '+nm(noBP):'complets'),['bp','📄 Profils Semex'])
   +ln(!lbTodo,'Lactanet des taureaux : '+(lbTodo?lbTodo+' à lire':'rien de nouveau')+(lbMiss.length?' <span class="mut">· '+lbMiss.length+' introuvable'+(lbMiss.length>1?'s':'')+'</span>':'')+(noReg.length?' <span class="mut">· '+noReg.length+' sans numéro d’enregistrement : '+nm(noReg)+'</span>':''),['lac','🧬 Lactanet'])
-  +'<div class="row" style="margin:6px 0"><button data-ms="retry" style="min-height:36px;font-size:13px">🔄 Retenter les introuvables</button></div>'
+  +'<div class="row" style="margin:6px 0;gap:6px"><button data-ms="chk" style="min-height:40px;font-size:13px;flex:1">📏 Vérifier la consanguinité (Lactanet)</button><button data-ms="retry" style="min-height:40px;font-size:13px;flex:1">🔄 Retenter les introuvables</button></div>'
   +'<div class="mut" style="font-size:12px;margin-top:4px">Les taures et génisses ne sont jamais classifiées : elles ne comptent pas ici. Chaque bouton ouvre la fenêtre qui donne la liste à copier et le script Violentmonkey.</div></details>'}
-document.addEventListener('click',e=>{const m=e.target.closest('[data-ms]');if(!m)return;e.preventDefault();e.stopPropagation();const k=m.dataset.ms;if(k==='hx')hxBulk();else if(k==='lac')lacBulk();else if(k==='bp')bpWeb();else if(k==='retry'){HXTRY={};saveHXTRY();LAC.miss={};saveLAC();PLANC=null;semBody();toast('Les introuvables seront relus au prochain scan.',2500)}},true);
+document.addEventListener('click',e=>{const m=e.target.closest('[data-ms]');if(!m)return;e.preventDefault();e.stopPropagation();const k=m.dataset.ms;if(k==='hx')hxBulk();else if(k==='lac')lacBulk();else if(k==='bp')bpWeb();else if(k==='chk')pxCheckModal();else if(k==='retry'){HXTRY={};saveHXTRY();LAC.miss={};saveLAC();PLANC=null;semBody();toast('Les introuvables seront relus au prochain scan.',2500)}},true);
 /* ===== Bouton retour Android : ferme la fenêtre du dessus, puis remonte d'un écran dans « Choix de taureau » ===== */
 let SEMNAV=[];
 function semNav(t,c){if(t===SEMTAB&&c===SEMCOW)return false;SEMNAV.push({tab:SEMTAB,cow:SEMCOW,q:SEMQ});if(SEMNAV.length>30)SEMNAV.shift();SEMTAB=t;SEMCOW=c;return true}
-function topOv(){const L=['whymod','cmpmod','lacbulkmod','hxbulkmod','bpwebmod','bpmod','usrmod','pcmod','cpmod','menumod','evpanel'].map(i=>document.getElementById(i)).filter(Boolean);if(!L.length)return null;
+function topOv(){const L=['whymod','cmpmod','chkmod','lacbulkmod','hxbulkmod','bpwebmod','bpmod','usrmod','pcmod','cpmod','menumod','evpanel'].map(i=>document.getElementById(i)).filter(Boolean);if(!L.length)return null;
  const z=x=>parseInt(getComputedStyle(x).zIndex)||0;L.sort((a,b)=>(z(a)-z(b))||(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1));return L[L.length-1]}
 /* ===== fin Profils ===== */
 
