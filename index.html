@@ -413,7 +413,7 @@ function nameForm(){const old=$('usrmod');if(old)old.remove();const d=document.c
  const go=()=>{if(!i.value.trim()){toast('Entre ton nom.');return}saveUser(i.value);d.remove();toast('Bonjour '+USER+' ✓',2000);if(tab==='saisies')saisies()};
  $('usr-ok').onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};$('usr-x').onclick=()=>d.remove()}
 setTimeout(()=>{if(!USER)nameForm()},1200);
-const BUILD='2026-11-29d';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
+const BUILD='2026-11-30a';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
 let FQ=0;
 
 /* ===== 🐂 Choix de taureau : inventaire de semence + aide au choix (page retirable : tout est ici + 5 branchements marqués SEM) ===== */
@@ -840,7 +840,11 @@ function pxBuild(){const g={},idx={};
   if(x.sire&&(x.sire.id||x.sire.n)){const k=x.sire.id?'H'+x.sire.id:'N:'+normN(x.sire.n);add(k,x.sire.n);n.s=k}
   if(x.dam&&(x.dam.id||x.dam.n)){const k=x.dam.id?'H'+x.dam.id:'N:'+normN(x.dam.n);add(k,x.dam.n);n.d=k}}
  for(const k in g){const m=normN(g[k].n);if(m.length>=4)(idx[m]=idx[m]||[]).push(k)}
- return{g,idx,bb:{}}}
+ const G={g,idx,bb:{}};try{pxDsa(G)}catch(e){}return G}
+function pxDsa(G){if(!DB)return;const P=pedGet(),g=G.g;
+ for(const c of DB.cows){if(!c.natl)continue;const p=P.par[c.natl];if(!p)continue;const ck=pxCowKey(c);if(!g[ck])g[ck]={n:c.nom||'',s:null,d:null};const n=g[ck];
+  if(!n.s&&p.sire){const nm=codeName(p.sire);n.s=pxBull(G,{id:'S:'+p.sire,code:p.sire,nm:nm||''})}
+  if(!n.d&&p.dam&&p.dam.natl){const dk=pxCowKey(p.dam);if(!g[dk])g[dk]={n:p.dam.nom||'',s:null,d:null};n.d=dk}}}
 function pxFind(G,name){const m=normN(name);if(m.length<4)return null;if(G.idx[m])return G.idx[m][0];
  for(const k in G.idx)if(k.endsWith(' '+m)||m.endsWith(' '+k))return G.idx[k][0];return null}
 function pxBull(G,b){if(G.bb[b.id])return G.bb[b.id];
@@ -869,14 +873,14 @@ function pxF(g,bk,ck){const A=pxAnc(g,bk,9),B=pxAnc(g,ck,9);A.set(bk,[{d:0,via:[
  for(const a of com){const ok=v=>v.via.slice(0,-1).every(x=>!S.has(x)),pa=A.get(a).filter(ok).map(p=>p.d),pb=B.get(a).filter(ok).map(p=>p.d);if(!pa.length||!pb.length)continue;
   const f=.5*pa.reduce((t,d)=>t+Math.pow(.5,d),0)*pb.reduce((t,d)=>t+Math.pow(.5,d),0);F+=f;det.push({k:a,f,da:Math.min(...pa),db:Math.min(...pb)})}
  return{F,det,na:B.size,nb:A.size-1}}
-function semRisk(b,ch){const R=semRiskChain(b,ch),c=ch&&ch.cow;if(!c||typeof HX==='undefined'||!HX[c.natl])return R;
+function semRisk(b,ch){const R=semRiskChain(b,ch),c=ch&&ch.cow;if(!c||!c.natl)return R;
  try{const G=PXG||(PXG=pxBuild()),ck=pxCowKey(c);if(!G.g[ck]||(!G.g[ck].s&&!G.g[ck].d))return R;
   const bk=pxBull(G,b),bn=G.g[bk]||{},r=pxF(G.g,bk,ck);
-  if(r.nb<15||r.na<15)return Object.assign({},R,{part:true,na:r.na,nb:r.nb});
-  const FK=pxKin(G,bk,ck);r.F=Math.max(FK,r.F);
+  if(r.nb<5||r.na<5)return Object.assign({},R,{part:true,na:r.na,nb:r.nb});
+  const lim=r.nb<15||r.na<15,FK=pxKin(G,bk,ck);r.F=Math.max(FK,r.F);
   if(r.F<=R.F)return Object.assign({},R,{part:false,na:r.na,nb:r.nb});
   const why=r.det.sort((x,y)=>y.f-x.f).slice(0,3).map(d=>((G.g[d.k]&&G.g[d.k].n)||'?')+' : '+(d.da?d.da+' gén. côté taureau':'le taureau lui-même')+', '+d.db+' gén. côté vache → '+semPct(d.f));
-  return{lvl:lvlOf(r.F),F:r.F,why,part:!bn.s&&!bn.d,na:r.na,nb:r.nb,gr:1}}catch(e){return R}}
+  return{lvl:lvlOf(r.F),F:r.F,why,part:!bn.s&&!bn.d,na:r.na,nb:r.nb,gr:1,lim}}catch(e){return R}}
 /* liste des ancêtres à lire sur Holstein (id|enregistrement|profondeur|nom) */
 function pxDiag(){try{const G=PXG||(PXG=pxBuild()),cows=(DB?DB.cows:[]).filter(c=>HX[c.natl]),Ls=[];
  const withPar=cows.filter(c=>{const x=HX[c.natl];return x.sire&&x.sire.id&&x.dam&&x.dam.id}).length;
@@ -970,8 +974,10 @@ function semWhy(bid,cid){const b=SEM.find(x=>x.id===bid),c=DB&&DB.cows.find(x=>x
 document.addEventListener('click',e=>{const a=e.target.closest('[data-semx=why]');if(!a)return;e.preventDefault();e.stopPropagation();semWhy(a.dataset.id,a.dataset.cw)},true);
 const bpPedLine=b=>{const P=bpGet(b),pe=P&&P.ped||[],pd=[b.pere||pe[0],b.mgs||pe[1],pe[2]].filter(Boolean);return `<div class="mut" style="font-size:12px">${pd.length?'Pedigree : '+escH(pd.join(' × ')):'Pedigree non chargé'}${isBeef(b)?'':` · <a href="#" data-semx="prof" data-id="${b.id}">📊 Profil complet</a>`}</div>`};
 /* ===== 🧬 Lactanet (CDN) : valeurs génétiques réelles, vache et taureau ===== */
-let LAC={r:{},lk:{}};try{LAC=JSON.parse(localStorage.getItem('dsa_lac')||'')||LAC}catch(e){}
-if(!LAC.r)LAC.r={};if(!LAC.lk)LAC.lk={};
+let LAC={r:{},lk:{},miss:{}};try{LAC=JSON.parse(localStorage.getItem('dsa_lac')||'')||LAC}catch(e){}
+if(!LAC.r)LAC.r={};if(!LAC.lk)LAC.lk={};if(!LAC.miss)LAC.miss={};
+let HXTRY={};try{HXTRY=JSON.parse(localStorage.getItem('dsa_hxtry')||'{}')||{}}catch(e){}
+const saveHXTRY=()=>{try{localStorage.setItem('dsa_hxtry',JSON.stringify(HXTRY))}catch(e){}};
 const saveLAC=()=>{try{localStorage.setItem('dsa_lac',JSON.stringify(LAC))}catch(e){}};
 /* Table d'interprétation Lactanet (août 2022, Holstein) : pointage moyen d'une fille de taureau à 0, et gain par tranche de 5 points */
 const LACI={'Udder Floor':[5.77,.17],'Udder Depth':[5.48,.46],'Udder Texture':[5.75,.30],'Median Suspensory':[6.45,.25],'Fore Attachment':[5.15,.46],'Front Teat Placement':[5.17,.21],'Rear Attachment Height':[6.28,.32],'Rear Attachment Width':[6.01,.26],'Rear Teat Placement':[6.44,.21],'Teat Length':[4.35,.33],
@@ -1022,14 +1028,14 @@ function lacBull(b){if(!b||!b.code)return null;const k=bpKey(b.code),x=Object.va
 function lacLink(){let n=0;for(const k in LAC.r){const r=LAC.r[k];if(r.sx!=='F'||Object.values(LAC.lk).includes(k))continue;const nn=normN(r.nm);if(!nn)continue;const L=DB.cows.filter(c=>c.natl&&normN(c.nom)===nn);if(L.length===1){LAC.lk[L[0].natl]=k;n++}}saveLAC();return n}
 async function lacImportFiles(files){let n=0,bad=0,en=0;
  for(const f of files){try{const t=await f.text();let ok=0;
-  if(/^\s*\{/.test(t)){const d=JSON.parse(t);if(d&&d.v===1&&d.lac)for(const k in d.lac){const x=d.lac[k];if(x&&x.d&&x.sx&&x.reg){LAC.r[x.sx+x.reg]=x;n++;ok=1}}}
+  if(/^\s*\{/.test(t)){const d=JSON.parse(t);if(d&&d.v===1&&d.lac){for(const k in d.lac){const x=d.lac[k];if(x&&x.d&&x.sx&&x.reg){LAC.r[x.sx+x.reg]=x;delete LAC.miss[x.sx+x.reg];n++;ok=1}}if(Array.isArray(d.miss))for(const k of d.miss)if(!LAC.r[k]){LAC.miss[k]=Date.now();ok=1}}}
   else{const r=lacParse(lacMht(t));if(r&&Object.keys(r.d).length>=10){r.dt=Date.now();LAC.r[r.sx+r.reg]=r;n++;ok=1}else if(r)en=1}
   if(!ok)bad++}catch(e){bad++}}
  saveLAC();const lk=lacLink();
  return n+' fiche'+(n>1?'s':'')+' Lactanet importée'+(n>1?'s':'')+(lk?' · '+lk+' vache'+(lk>1?'s':'')+' associée'+(lk>1?'s':''):'')+(bad?' · '+bad+' fichier'+(bad>1?'s':'')+' illisible'+(bad>1?'s':'')+(en?' (page Lactanet non reconnue)':''):'')}
 /* Script Violentmonkey pour lactanetgen.ca : mémorise chaque page « Summary » ouverte, puis enregistre un fichier */
 function lacUsBody(parse){try{
- const KEY='meuhlac',get=()=>{try{return JSON.parse(GM_getValue(KEY,'{}'))||{}}catch(e){return {}}},put=o=>GM_setValue(KEY,JSON.stringify(o));let last='';
+ const KEY='meuhlac',get=()=>{try{return JSON.parse(GM_getValue(KEY,'{}'))||{}}catch(e){return {}}},put=o=>GM_setValue(KEY,JSON.stringify(o)),gm=()=>{try{return JSON.parse(GM_getValue('meuhlacmiss','{}'))||{}}catch(e){return {}}},pm=o=>GM_setValue('meuhlacmiss',JSON.stringify(o));let last='';
  const cap=()=>{if(last===location.href||!document.querySelector('h2.name-print'))return;let r=null;try{r=parse('<html>'+document.documentElement.outerHTML)}catch(e){}
   if(!r||Object.keys(r.d).length<10)return;const S=get();r.dt=Date.now();S[r.sx+r.reg]=r;put(S);last=location.href};
  const mk=()=>{if(!document.body)return;let o=document.getElementById('meuhlacbtn');if(!o){o=document.createElement('button');o.id='meuhlacbtn';o.style.cssText='position:fixed;right:10px;bottom:90px;z-index:2147483646;font:bold 18px sans-serif;padding:12px 16px;border-radius:24px;border:0;background:#1b6e3c;color:#fff';o.onclick=panel;document.body.appendChild(o)}o.textContent='MEUH '+Object.keys(get()).length};
@@ -1048,20 +1054,21 @@ function lacUsBody(parse){try{
    for(let i=0;i<L.length&&run;i++){const m=L[i].match(/^HO([A-Z0-9]{3})([MF])(\d+)$/),S0=get(),k0=m[2]+m[3];
     g('mst').textContent='Lecture '+(i+1)+' / '+L.length+' · '+ok+' lues, '+bad+' introuvables, '+skip+' déjà lues';
     if(S0[k0]&&S0[k0].dt&&Date.now()-S0[k0].dt<6048e5){skip++;continue}
+    const M0=gm();if(M0[k0]&&Date.now()-M0[k0]<2592e6){skip++;continue}
     const u=pre+'/query/summary.php?breed=HO&country='+m[1]+'&sex='+m[2]+'&regnum='+m[3];let r=null;
     try{const x=await fetch(u,{credentials:'include'});if(x.ok)r=parse(await x.text())}catch(e){}
     if(!r||Object.keys(r.d).length<10){try{r=await viaFrame(u)}catch(e){r=null}}
-    if(r&&Object.keys(r.d).length>=10){const S=get();r.dt=Date.now();S[r.sx+r.reg]=r;put(S);ok++}else bad++;
+    if(r&&Object.keys(r.d).length>=10){const S=get();r.dt=Date.now();S[r.sx+r.reg]=r;put(S);ok++;const MM=gm();if(MM[k0]){delete MM[k0];pm(MM)}}else{bad++;const MM=gm();MM[k0]=Date.now();pm(MM)}
     await new Promise(z=>setTimeout(z,600))}
    run=false;g('mgo').textContent='▶ Démarrer';mk();g('mst').textContent='Terminé : '+ok+' lues, '+bad+' introuvables, '+skip+' déjà lues. Touche 💾 Enregistrer le fichier.'};
-  g('mcl').onclick=()=>{if(confirm('Vider la mémoire ?')){put({});last='';ov.remove();mk()}};
-  g('mdl').onclick=()=>{if(!ks.length){g('mst').textContent='Rien à enregistrer.';return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,lac:S})],{type:'application/json'}));a.download='meuh-lactanet.json';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),4000);g('mst').textContent='Fichier « meuh-lactanet.json » enregistré. Retourne dans MEUH : 📥 Importer.'}};
+  g('mcl').onclick=()=>{if(confirm('Vider la mémoire ?')){put({});pm({});last='';ov.remove();mk()}};
+  g('mdl').onclick=()=>{if(!ks.length&&!Object.keys(gm()).length){g('mst').textContent='Rien à enregistrer.';return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,lac:S,miss:Object.keys(gm())})],{type:'application/json'}));a.download='meuh-lactanet.json';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),4000);g('mst').textContent='Fichier « meuh-lactanet.json » enregistré. Retourne dans MEUH : 📥 Importer.'}};
  mk();cap();setInterval(()=>{mk();cap()},1500)}catch(e){alert('MEUH : '+e)}}
 function lacList(all){const L=[];let nb=0,nc=0;
- for(const c of (DB?DB.cows:[])){if(c.elim||!c.natl)continue;if(!all&&Object.values(LAC.r).some(x=>x.sx==='F'&&x.reg===String(c.natl)))continue;L.push('HOCANF'+c.natl+'|'+(c.nom||c.num||''));nc++}
+ for(const c of (DB?DB.cows:[])){if(c.elim||!c.natl)continue;if(!all&&(Object.values(LAC.r).some(x=>x.sx==='F'&&x.reg===String(c.natl))||LAC.miss['F'+c.natl]))continue;L.push('HOCANF'+c.natl+'|'+(c.nom||c.num||''));nc++}
  for(const b of SEM){if(isBeef(b)||!b.code)continue;let px=null;try{px=PXB[bpKey(b.code)]}catch(e){}
   const rg=px&&px.reg?String(px.reg).replace(/\s/g,'').toUpperCase().match(/^HO[A-Z0-9]{3}M\d{5,}$/):null;
-  if(!rg){if(!lacBull(b))nb++;continue}if(!all&&lacBull(b))continue;L.push(rg[0]+'|'+(b.nm||b.code))}
+  if(!rg){if(!lacBull(b))nb++;continue}if(!all&&(lacBull(b)||LAC.miss['M'+rg[0].replace(/^\D+/,'')]))continue;L.push(rg[0]+'|'+(b.nm||b.code))}
  return{L,nc,nb}}
 function lacBulk(){const old=$('lacbulkmod');if(old)old.remove();const o=document.createElement('div');o.id='lacbulkmod';
  o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center';
@@ -1161,11 +1168,11 @@ function semTop(c){const ch=semChain(c),P=pedGet(),N=cowNeedsEx(c),rate=b=>{cons
  av=SEM.filter(b=>(+b.doses||0)>0&&!isBeef(b)).map(b=>({b,r:semRisk(b,ch),f:bpFit(b,c,N),cr:semCrit(c,b)})),tot=x=>bpTot(x.f,x.r)-(x.cr.unk?2:0);
  av.sort((x,y)=>(x.cr.fail-y.cr.fail)||(tot(y)-tot(x))||(x.r.lvl-y.r.lvl)||(rate(y.b)-rate(x.b))||(semGt(y.b)-semGt(x.b))||(x.b.nm||x.b.code).localeCompare(y.b.nm||y.b.code));
  const out=av.filter(x=>x.f&&x.f.fit!=null&&x.r.lvl<3&&!x.cr.fail).slice(0,3);out.est=N.est;out.estName=N.estName;return out}
-const semCons=x=>{if(x.r.lvl<0)return '?';const v=(SEMBASE+x.r.F*100).toFixed(1).replace('.',',')+' %';return x.r.gr?v:'≥ '+v}
+const semCons=x=>{if(x.r.lvl<0)return '?';const t=(x.r.gr?0:PXT)+x.r.F,v=(t*100).toFixed(1).replace('.',',')+' %';return x.r.gr?(x.r.lim?'~ ':'')+v:'≥ '+v}
 function semPlanData(){const ok=c=>{if(c.elim)return false;const k=kind(c);return k!=='ref'&&(k!=='vo'||CRIT.veaux)},
  cows=DB.cows.filter(ok).sort((a,b)=>String(a.num).localeCompare(String(b.num),undefined,{numeric:true})),rows=[],use={};
  for(const c of cows){let t=[];try{t=semTop(c)}catch(e){}rows.push({c,t});
-  t.forEach((x,i)=>{const u=use[x.b.id]||(use[x.b.id]={b:x.b,n:[0,0,0],s:0,k:0,d:0});u.n[i]++;if(x.r.lvl>=0){u.s+=x.r.F;u.k++;if(x.r.gr)u.d++}})}
+  t.forEach((x,i)=>{const u=use[x.b.id]||(use[x.b.id]={b:x.b,n:[0,0,0],s:0,k:0,d:0});u.n[i]++;if(x.r.lvl>=0){u.s+=(x.r.gr?0:PXT)+x.r.F;u.k++;if(x.r.gr)u.d++}})}
  return{rows,use}}
 function semPlan(){if(!DB)return '<div class="empty">Charge d’abord un fichier DSA.</div>';
  const sig=SEM.map(b=>b.id+':'+b.doses).join()+'|'+DB.cows.length+'|'+Object.keys(LAC.r).length+'|'+Object.keys(LAC.lk).length+'|'+JSON.stringify(CRIT)+'|'+Object.keys(PEDX).length;
@@ -1176,13 +1183,13 @@ function semPlan(){if(!DB)return '<div class="empty">Charge d’abord un fichier
   +L.map(r=>'<tr><td class="pc" data-plan="'+r.c.id+'"><b>'+escH(r.c.num)+'</b><br><span class="mut">'+escH(r.c.nom||'')+'</span>'+(r.t.est?'<br><span style="color:#e08a00;font-size:11px">'+EL[r.t.est]+'</span>':'')+'</td>'+[0,1,2].map(i=>semCell(r.c,r.t[i])).join('')+'</tr>').join('')+'</tbody></table>':'';
  const U=Object.values(use).sort((a,b)=>(b.n[0]+b.n[1]+b.n[2])-(a.n[0]+a.n[1]+a.n[2])),
   sum=U.length?'<div style="margin:12px 0 4px;font-weight:800">Résumé taureaux</div><table class="plt"><thead><tr><th>Taureau</th><th>Doses</th><th>1er</th><th>2e</th><th>3e</th><th>Cons. moy.</th></tr></thead><tbody>'
-  +U.map(u=>{const d=+u.b.doses||0,warn=u.n[0]>d;return '<tr><td><b>'+escH(u.b.nm||u.b.code)+'</b></td><td'+(warn?' style="color:var(--rd);font-weight:700"':'')+'>'+d+(warn?' ⚠':'')+'</td><td>'+u.n[0]+'</td><td>'+u.n[1]+'</td><td>'+u.n[2]+'</td><td>'+(u.k?(u.d<u.k?'≥ ':'')+(SEMBASE+u.s/u.k*100).toFixed(1).replace('.',',')+' %':'?')+'</td></tr>'}).join('')+'</tbody></table>':'';
+  +U.map(u=>{const d=+u.b.doses||0,warn=u.n[0]>d;return '<tr><td><b>'+escH(u.b.nm||u.b.code)+'</b></td><td'+(warn?' style="color:var(--rd);font-weight:700"':'')+'>'+d+(warn?' ⚠':'')+'</td><td>'+u.n[0]+'</td><td>'+u.n[1]+'</td><td>'+u.n[2]+'</td><td>'+(u.k?(u.d<u.k?'~ ':'')+(u.s/u.k*100).toFixed(1).replace('.',',')+' %':'?')+'</td></tr>'}).join('')+'</tbody></table>':'';
  const isH=r=>!(+r.c.lact>0);
  return PLCSS+'<div class="mut" style="font-size:13px;margin:6px 0">'+rows.length+' animaux · '+nb+' taureau'+(nb>1?'x':'')+' avec doses et profil. Touche une case pour le tableau comparatif, ou l’animal pour son aide au choix.</div>'
   +semMissing()+semCritHtml()
   +'<div class="row" style="margin:6px 0"><button data-planx="copy" style="flex:1;min-height:44px">📋 Copier (texte pour tableur)</button><button data-planx="redo" style="flex:1;min-height:44px">🔄 Recalculer</button></div>'
   +sec('Vaches',rows.filter(r=>+r.c.lact>0))+sec('Taures et génisses',rows.filter(r=>isH(r)&&kind(r.c)!=='vo'))+sec('Veaux',rows.filter(r=>kind(r.c)==='vo'))+sum
-  +'<div class="mut" style="font-size:12px;margin-top:10px;line-height:1.45">Même classement que « 🎯 Aide au choix » : ce qui comble les faiblesses de l’animal, avec le moins de parenté (🔴 exclus) et les critères ci-dessus. Chaque case : taureau, puis « IPV de la fille » si les deux ont leur fiche Lactanet, puis la <b>consanguinité totale ≈</b> du veau (base de la race ≈ '+SEMBASE+' %). <b>« ≥ »</b> = arbre généalogique incomplet : le lien réel est probablement plus élevé ; sans « ≥ », calculé avec l’arbre profond. « ? » = généalogie inconnue. Animaux sans classification : 🧬 d’après leurs valeurs Lactanet, 👪 d’après leur père (moins fiable), ⚪ rien de connu : classés par parenté et indice. ⚠ = critère non vérifiable (taureau sans fiche Lactanet) ; un taureau qui rate un critère est exclu. Dans le résumé, ⚠ = plus de vaches en 1er choix que de doses.</div>'}
+  +'<div class="mut" style="font-size:12px;margin-top:10px;line-height:1.45">Même classement que « 🎯 Aide au choix » : ce qui comble les faiblesses de l’animal, avec le moins de parenté (🔴 exclus) et les critères ci-dessus. Chaque case : taureau, puis « IPV de la fille » si les deux ont leur fiche Lactanet, puis la <b>consanguinité totale ≈</b> du veau (même calcul que l’aide au choix : parenté exacte entre le père et la mère sur tout l’arbre connu, base commune '+(PXT*100).toFixed(1).replace('.',',')+' %). Sans signe = arbre profond complet ; <b>« ~ »</b> = arbre partiel (père et mère du fichier DSA), valeur approximative ; <b>« ≥ »</b> = arbre absent, seulement un minimum ; « ? » = généalogie inconnue. Animaux sans classification : 🧬 d’après leurs valeurs Lactanet, 👪 d’après leur père (moins fiable), ⚪ rien de connu : classés par parenté et indice. ⚠ = critère non vérifiable (taureau sans fiche Lactanet) ; un taureau qui rate un critère est exclu. Dans le résumé, ⚠ = plus de vaches en 1er choix que de doses.</div>'}
 document.addEventListener('click',e=>{const p=e.target.closest('[data-plan]');if(p){e.preventDefault();e.stopPropagation();semNav('aide',p.dataset.plan);SEMQ='';semences();return}
  const x=e.target.closest('[data-planx]');if(!x)return;e.preventDefault();e.stopPropagation();
  if(x.dataset.planx==='redo'){PLANC=null;semBody();return}
@@ -1225,29 +1232,33 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.datase
 document.addEventListener('click',e=>{const t=e.target.closest('[data-cr]');if(!t||t.tagName==='INPUT'||t.tagName==='SELECT')return;const k=t.dataset.cr;if(k!=='add'&&k!=='del')return;e.preventDefault();e.stopPropagation();
  if(k==='add')CRIT.rules.push({trait:'Calving Ability',min:101,who:'taures'});else CRIT.rules.splice(+t.dataset.i,1);saveCRIT();PLANC=null;semBody()},true);
 /* combien de vaches ont assez d'ancêtres (≥ 15) pour une vraie consanguinité */
-function pxCover(){try{const G=PXG||(PXG=pxBuild()),cows=DB.cows.filter(c=>!c.elim&&c.natl&&HX[c.natl]);let ok=0;
+function pxCover(){try{const G=PXG||(PXG=pxBuild()),cows=DB.cows.filter(c=>!c.elim&&c.natl&&kind(c)!=='ref'&&kind(c)!=='vo');let ok=0;
  for(const c of cows){const ck=pxCowKey(c);if(!G.g[ck])continue;const seen=new Set([ck]);let fr=[ck];for(let g=0;g<6&&fr.length;g++){const nx=[];for(const k of fr){const nd=G.g[k];if(!nd)continue;for(const p of [nd.s,nd.d])if(p&&!seen.has(p)){seen.add(p);nx.push(p)}}fr=nx}if(seen.size-1>=15)ok++}
  return{ok,n:cows.length}}catch(e){return null}}
 /* ===== Présentation commune des 3 choix (Plan et Aide au choix) + panneau « Ce qui manque » ===== */
 const PLCSS='<style>.plt{width:100%;border-collapse:collapse;font-size:12px}.plt th{background:#555;color:#fff;text-align:left;padding:5px}.plt td{border-bottom:1px solid var(--ln);padding:5px;vertical-align:top}.plt td.pl{cursor:pointer}.plt td.pc{cursor:pointer;width:27%}</style>';
 function semCell(c,x){if(!x)return '<td class="pl"></td>';const col=x.r.lvl<0?'var(--mut)':SEMCOL[x.r.lvl],L=lacCow(c),B=lacBull(x.b),ip=L&&L.lpi&&B&&B.lpi?Math.round((L.lpi+B.lpi)/2):null;
  return '<td class="pl" data-cmp="1" data-id="'+x.b.id+'" data-cw="'+c.id+'" style="border-left:4px solid '+col+'"><b>'+escH(x.b.nm||x.b.code)+'</b><br><span class="mut">'+(ip?ip+' · ':'')+semCons(x)+'</span>'+(x.cr&&x.cr.T.length?'<br><span style="color:#e08a00;font-size:11px">⚠ '+escH(x.cr.T.join(' · '))+'</span>':'')+'</td>'}
-function semTop3Html(c,L){if(!L.length)return '';return PLCSS+'<table class="plt" style="margin-top:6px"><thead><tr><th>1er</th><th>2e</th><th>3e</th></tr></thead><tbody><tr>'+[0,1,2].map(i=>semCell(c,L[i])).join('')+'</tr></tbody></table><div class="mut" style="font-size:12px;margin-top:4px">Consanguinité totale ≈ du veau (base de la race ≈ '+SEMBASE+' %)'+(L.some(x=>lacBull(x.b))&&lacCow(c)?' · IPV de la fille devant':'')+'.</div>'}
+function semTop3Html(c,L){if(!L.length)return '';return PLCSS+'<table class="plt" style="margin-top:6px"><thead><tr><th>1er</th><th>2e</th><th>3e</th></tr></thead><tbody><tr>'+[0,1,2].map(i=>semCell(c,L[i])).join('')+'</tr></tbody></table><div class="mut" style="font-size:12px;margin-top:4px">Consanguinité totale ≈ du veau'+(L.some(x=>lacBull(x.b))&&lacCow(c)?' · IPV de la fille devant':'')+'.</div>'}
 function semMissing(){if(!DB)return '';
- const cows=DB.cows.filter(c=>!c.elim&&c.natl),bulls=SEM.filter(b=>(+b.doses||0)>0&&!isBeef(b)),
-  noHX=cows.filter(c=>!(HX[c.natl]&&HX[c.natl].lin)).length,noLC=cows.filter(c=>!lacCow(c)).length,noBP=bulls.filter(b=>!bpGet(b)),noLB=bulls.filter(b=>!lacBull(b)),
-  hasReg=b=>{let px=null;try{px=PXB[bpKey(b.code)]}catch(e){}return !!(px&&px.reg&&/^HO[A-Z0-9]{3}M\d{5,}$/i.test(String(px.reg).replace(/\s/g,'')))},
-  noReg=noLB.filter(b=>!hasReg(b)),cov=pxCover(),tree=cov?cov.ok:Object.keys(PEDX).length,nm=L=>L.slice(0,12).map(b=>escH(b.nm||b.code)).join(', ')+(L.length>12?'…':'');
+ const cows=DB.cows.filter(c=>!c.elim&&c.natl&&kind(c)!=='ref'),adults=cows.filter(c=>+c.lact>0),bulls=SEM.filter(b=>(+b.doses||0)>0&&!isBeef(b)),
+  noHX=adults.filter(c=>!(HX[c.natl]&&HX[c.natl].lin)),tried=noHX.filter(c=>HXTRY[c.natl]),fresh=noHX.length-tried.length,
+  lcCows=cows.filter(c=>kind(c)!=='vo'),noLC=lcCows.filter(c=>!lacCow(c)),lcMiss=noLC.filter(c=>LAC.miss['F'+c.natl]),lcTodo=noLC.length-lcMiss.length,
+  noBP=bulls.filter(b=>!bpGet(b)),noLB=bulls.filter(b=>!lacBull(b)),
+  regOf=b=>{let px=null;try{px=PXB[bpKey(b.code)]}catch(e){}const m=px&&px.reg?String(px.reg).replace(/\s/g,'').toUpperCase().match(/^HO[A-Z0-9]{3}M(\d{5,})$/):null;return m?m[1]:null},
+  noReg=noLB.filter(b=>!regOf(b)),lbMiss=noLB.filter(b=>{const r=regOf(b);return r&&LAC.miss['M'+r]}),lbTodo=noLB.length-noReg.length-lbMiss.length,
+  cov=pxCover(),nm=L=>L.slice(0,12).map(b=>escH(b.nm||b.code)).join(', ')+(L.length>12?'…':'');
  const ln=(ok,t,btn)=>'<div style="margin:6px 0;display:flex;gap:8px;align-items:center"><div style="flex:1;font-size:13px">'+(ok?'✅ ':'⚠️ ')+t+'</div>'+(btn&&!ok?'<button data-ms="'+btn[0]+'" style="min-height:40px">'+btn[1]+'</button>':'')+'</div>';
- const n=(noHX?1:0)+(cov&&cov.n&&cov.ok>=cov.n?0:1)+(noLC?1:0)+(noBP.length?1:0)+(noLB.length?1:0);
- return '<details style="'+semBox+'"'+(n?' open':'')+'><summary style="font-weight:800;cursor:pointer">🧩 Ce qui manque'+(n?' ('+n+')':' : rien ✓')+'</summary>'
-  +ln(!noHX,'Classification Holstein des vaches : '+(noHX?noHX+' vache'+(noHX>1?'s':'')+' sans':'complète'),['hx','📥 Holstein'])
-  +ln(!!(cov&&cov.n&&cov.ok>=cov.n),'Arbre généalogique profond : '+(cov?cov.ok+' vache'+(cov.ok>1?'s':'')+' sur '+cov.n+' avec assez d’ancêtres'+(cov.ok<cov.n?' (les autres affichent « ≥ 6,0 % » : consanguinité sous-estimée)':''):'non chargé'),['hx','📥 Holstein (🌳)'])
-  +ln(!noLC,'Lactanet des vaches : '+(noLC?noLC+' sans':'complet'),['lac','🧬 Lactanet'])
+ const treeOk=!!(cov&&cov.n&&cov.ok>=cov.n),n=(fresh?1:0)+(treeOk?0:1)+(lcTodo?1:0)+(noBP.length?1:0)+(lbTodo?1:0);
+ return '<details style="'+semBox+'"'+(n?' open':'')+'><summary style="font-weight:800;cursor:pointer">🧩 Ce qui manque'+(n?' ('+n+')':' : rien à aller chercher ✓')+'</summary>'
+  +ln(!fresh,'Classification Holstein des vaches : '+(fresh?fresh+' vache'+(fresh>1?'s':'')+' jamais tentée'+(fresh>1?'s':''):'rien de nouveau à chercher')+(tried.length?' <span class="mut">· '+tried.length+' déjà tentée'+(tried.length>1?'s':'')+' sans résultat (non enregistrées ou non classifiées)</span>':''),['hx','📥 Holstein'])
+  +ln(treeOk,'Arbre généalogique : '+(cov?cov.ok+' animal'+(cov.ok>1?'ux':'')+' sur '+cov.n+' avec assez d’ancêtres (≥ 15)':'non chargé')+'<span class="mut"> · les autres ont un arbre partiel (père et mère du fichier DSA) : valeur « ~ » ou « ≥ »</span>',['hx','📥 Holstein (🌳)'])
+  +ln(!lcTodo,'Lactanet des vaches : '+(lcTodo?lcTodo+' à lire':'rien de nouveau')+(lcMiss.length?' <span class="mut">· '+lcMiss.length+' introuvable'+(lcMiss.length>1?'s':'')+' chez Lactanet (non enregistrées ou non évaluées)</span>':''),['lac','🧬 Lactanet'])
   +ln(!noBP.length,'Profils Semex des taureaux (nécessaires au classement) : '+(noBP.length?noBP.length+' sans : '+nm(noBP):'complets'),['bp','📄 Profils Semex'])
-  +ln(!noLB.length,'Lactanet des taureaux : '+(noLB.length?noLB.length+' sans'+(noReg.length?' ; '+noReg.length+' sans numéro d’enregistrement (la lecture en lot les saute) : '+nm(noReg):''):'complet'),['lac','🧬 Lactanet'])
-  +'<div class="mut" style="font-size:12px;margin-top:6px">Chaque bouton ouvre la fenêtre qui donne la liste à copier et le script Violentmonkey. Les taureaux sans numéro d’enregistrement : ouvre leur page sur lactanetgen.ca (le script la mémorise), puis 📥 Importer.</div></details>'}
-document.addEventListener('click',e=>{const m=e.target.closest('[data-ms]');if(!m)return;e.preventDefault();e.stopPropagation();const k=m.dataset.ms;if(k==='hx')hxBulk();else if(k==='lac')lacBulk();else if(k==='bp')bpWeb()},true);
+  +ln(!lbTodo,'Lactanet des taureaux : '+(lbTodo?lbTodo+' à lire':'rien de nouveau')+(lbMiss.length?' <span class="mut">· '+lbMiss.length+' introuvable'+(lbMiss.length>1?'s':'')+'</span>':'')+(noReg.length?' <span class="mut">· '+noReg.length+' sans numéro d’enregistrement : '+nm(noReg)+'</span>':''),['lac','🧬 Lactanet'])
+  +'<div class="row" style="margin:6px 0"><button data-ms="retry" style="min-height:36px;font-size:13px">🔄 Retenter les introuvables</button></div>'
+  +'<div class="mut" style="font-size:12px;margin-top:4px">Les taures et génisses ne sont jamais classifiées : elles ne comptent pas ici. Chaque bouton ouvre la fenêtre qui donne la liste à copier et le script Violentmonkey.</div></details>'}
+document.addEventListener('click',e=>{const m=e.target.closest('[data-ms]');if(!m)return;e.preventDefault();e.stopPropagation();const k=m.dataset.ms;if(k==='hx')hxBulk();else if(k==='lac')lacBulk();else if(k==='bp')bpWeb();else if(k==='retry'){HXTRY={};saveHXTRY();LAC.miss={};saveLAC();PLANC=null;semBody();toast('Les introuvables seront relus au prochain scan.',2500)}},true);
 /* ===== Bouton retour Android : ferme la fenêtre du dessus, puis remonte d'un écran dans « Choix de taureau » ===== */
 let SEMNAV=[];
 function semNav(t,c){if(t===SEMTAB&&c===SEMCOW)return false;SEMNAV.push({tab:SEMTAB,cow:SEMCOW,q:SEMQ});if(SEMNAV.length>30)SEMNAV.shift();SEMTAB=t;SEMCOW=c;return true}
@@ -1467,8 +1478,8 @@ function hxBulk(){const old=$('hxbulkmod');if(old)old.remove();
  <div class="row" style="justify-content:flex-end"><button data-hb="file">📂 Choisir le fichier</button><button data-hb="paste">Coller</button><button data-hb="imp" class="on">Importer</button><button data-hb="x">Fermer</button></div></div>`;
  document.body.appendChild(o);
  o.onclick=async ev=>{const b=ev.target.closest('[data-hb]'),M=s=>{$('hbmsg').textContent=s};if(ev.target===o||(b&&b.dataset.hb==='x')){o.remove();return}if(!b)return;const k=b.dataset.hb;
-  if(k==='list')hxCopy(L.join('\n'),'Liste copiée ✓');
-  else if(k==='all')hxCopy(AL.join('\n'),'Liste du troupeau complet copiée ✓ ('+AL.length+')');
+  if(k==='list'){L.forEach(n=>{HXTRY[n]=Date.now()});saveHXTRY();hxCopy(L.join('\n'),'Liste copiée ✓')}
+  else if(k==='all'){AL.forEach(n=>{if(!HX[n])HXTRY[n]=Date.now()});saveHXTRY();hxCopy(AL.join('\n'),'Liste du troupeau complet copiée ✓ ('+AL.length+')')}
   else if(k==='us')hxCopy(hxUserscript(),'Script Firefox copié ✓');
   else if(k==='diag'){M(pxDiag())}
   else if(k==='calib'){M('Calcul en cours…');pxCalib(M).then(t=>M(t))}
