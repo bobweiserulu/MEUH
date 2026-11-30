@@ -413,7 +413,7 @@ function nameForm(){const old=$('usrmod');if(old)old.remove();const d=document.c
  const go=()=>{if(!i.value.trim()){toast('Entre ton nom.');return}saveUser(i.value);d.remove();toast('Bonjour '+USER+' ✓',2000);if(tab==='saisies')saisies()};
  $('usr-ok').onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};$('usr-x').onclick=()=>d.remove()}
 setTimeout(()=>{if(!USER)nameForm()},1200);
-const BUILD='2026-11-30a';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
+const BUILD='2026-11-30b';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
 let FQ=0;
 
 /* ===== 🐂 Choix de taureau : inventaire de semence + aide au choix (page retirable : tout est ici + 5 branchements marqués SEM) ===== */
@@ -976,6 +976,7 @@ const bpPedLine=b=>{const P=bpGet(b),pe=P&&P.ped||[],pd=[b.pere||pe[0],b.mgs||pe
 /* ===== 🧬 Lactanet (CDN) : valeurs génétiques réelles, vache et taureau ===== */
 let LAC={r:{},lk:{},miss:{}};try{LAC=JSON.parse(localStorage.getItem('dsa_lac')||'')||LAC}catch(e){}
 if(!LAC.r)LAC.r={};if(!LAC.lk)LAC.lk={};if(!LAC.miss)LAC.miss={};
+try{if(!localStorage.getItem('dsa_lacmiss2')){LAC.miss={};localStorage.setItem('dsa_lacmiss2','1');localStorage.setItem('dsa_lac',JSON.stringify(LAC))}}catch(e){}
 let HXTRY={};try{HXTRY=JSON.parse(localStorage.getItem('dsa_hxtry')||'{}')||{}}catch(e){}
 const saveHXTRY=()=>{try{localStorage.setItem('dsa_hxtry',JSON.stringify(HXTRY))}catch(e){}};
 const saveLAC=()=>{try{localStorage.setItem('dsa_lac',JSON.stringify(LAC))}catch(e){}};
@@ -1028,7 +1029,7 @@ function lacBull(b){if(!b||!b.code)return null;const k=bpKey(b.code),x=Object.va
 function lacLink(){let n=0;for(const k in LAC.r){const r=LAC.r[k];if(r.sx!=='F'||Object.values(LAC.lk).includes(k))continue;const nn=normN(r.nm);if(!nn)continue;const L=DB.cows.filter(c=>c.natl&&normN(c.nom)===nn);if(L.length===1){LAC.lk[L[0].natl]=k;n++}}saveLAC();return n}
 async function lacImportFiles(files){let n=0,bad=0,en=0;
  for(const f of files){try{const t=await f.text();let ok=0;
-  if(/^\s*\{/.test(t)){const d=JSON.parse(t);if(d&&d.v===1&&d.lac){for(const k in d.lac){const x=d.lac[k];if(x&&x.d&&x.sx&&x.reg){LAC.r[x.sx+x.reg]=x;delete LAC.miss[x.sx+x.reg];n++;ok=1}}if(Array.isArray(d.miss))for(const k of d.miss)if(!LAC.r[k]){LAC.miss[k]=Date.now();ok=1}}}
+  if(/^\s*\{/.test(t)){const d=JSON.parse(t);if(d&&d.v===1&&d.lac){for(const k in d.lac){const x=d.lac[k];if(x&&x.d&&x.sx&&x.reg){LAC.r[x.sx+x.reg]=x;delete LAC.miss[x.sx+x.reg];n++;ok=1}}if(d.ver===2&&Array.isArray(d.miss))for(const k of d.miss)if(!LAC.r[k]){LAC.miss[k]=Date.now();ok=1}}}
   else{const r=lacParse(lacMht(t));if(r&&Object.keys(r.d).length>=10){r.dt=Date.now();LAC.r[r.sx+r.reg]=r;n++;ok=1}else if(r)en=1}
   if(!ok)bad++}catch(e){bad++}}
  saveLAC();const lk=lacLink();
@@ -1036,33 +1037,53 @@ async function lacImportFiles(files){let n=0,bad=0,en=0;
 /* Script Violentmonkey pour lactanetgen.ca : mémorise chaque page « Summary » ouverte, puis enregistre un fichier */
 function lacUsBody(parse){try{
  const KEY='meuhlac',get=()=>{try{return JSON.parse(GM_getValue(KEY,'{}'))||{}}catch(e){return {}}},put=o=>GM_setValue(KEY,JSON.stringify(o)),gm=()=>{try{return JSON.parse(GM_getValue('meuhlacmiss','{}'))||{}}catch(e){return {}}},pm=o=>GM_setValue('meuhlacmiss',JSON.stringify(o));let last='';
+ if(GM_getValue('meuhlacver','')!=='2'){pm({});GM_setValue('meuhlacver','2')}
  const cap=()=>{if(last===location.href||!document.querySelector('h2.name-print'))return;let r=null;try{r=parse('<html>'+document.documentElement.outerHTML)}catch(e){}
   if(!r||Object.keys(r.d).length<10)return;const S=get();r.dt=Date.now();S[r.sx+r.reg]=r;put(S);last=location.href};
  const mk=()=>{if(!document.body)return;let o=document.getElementById('meuhlacbtn');if(!o){o=document.createElement('button');o.id='meuhlacbtn';o.style.cssText='position:fixed;right:10px;bottom:90px;z-index:2147483646;font:bold 18px sans-serif;padding:12px 16px;border-radius:24px;border:0;background:#1b6e3c;color:#fff';o.onclick=panel;document.body.appendChild(o)}o.textContent='MEUH '+Object.keys(get()).length};
  const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;');
  const viaFrame=u=>new Promise((res,rej)=>{const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-9999px;width:800px;height:600px';const to=setTimeout(()=>{f.remove();rej(new Error('délai'))},20000);
   f.onload=()=>{setTimeout(()=>{try{const r=parse('<html>'+f.contentDocument.documentElement.outerHTML);clearTimeout(to);f.remove();res(r)}catch(e){clearTimeout(to);f.remove();rej(e)}},800)};f.src=u;document.body.appendChild(f)});
+ /* lit une fiche : {r} = lue ; {miss} = vraiment sans données chez Lactanet ; {err} = échec (blocage, réseau…), à retenter plus tard */
+ const one=async u=>{let st=0,txt='';
+  try{const x=await fetch(u,{credentials:'include'});st=x.status;txt=await x.text()}catch(e){return{err:'réseau : '+(e&&e.message||e)}}
+  if(st!==200)return{err:'HTTP '+st};
+  let r=null;try{r=parse(txt)}catch(e){}
+  if(r&&Object.keys(r.d).length>=10)return{r};
+  try{r=await viaFrame(u)}catch(e){r=null}
+  if(r&&Object.keys(r.d).length>=10)return{r};
+  if(r||/name-print|SummaryTable/i.test(txt))return{miss:'fiche sans évaluation'};
+  if(/lactanet/i.test(txt)&&/query\/summary|valuation g[ée]n[ée]tique|Genetic Evaluation/i.test(txt))return{miss:'animal introuvable'};
+  return{err:'page inattendue ('+txt.length+' octets) : probablement bloquée'}};
  let run=false;
- const panel=()=>{const S=get(),ks=Object.keys(S);const old=document.getElementById('meuhlacov');if(old)old.remove();const ov=document.createElement('div');ov.id='meuhlacov';
+ const panel=()=>{const S=get(),ks=Object.keys(S),nm=Object.keys(gm()).length;const old=document.getElementById('meuhlacov');if(old)old.remove();const ov=document.createElement('div');ov.id='meuhlacov';
   ov.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#fff;color:#111;padding:14px;font:16px sans-serif;overflow:auto';
-  ov.innerHTML='<div style="font-size:20px;font-weight:800">MEUH : Lactanet</div><div style="margin:8px 0">Chaque page « Summary » (vache ou taureau, en français ou en anglais) que tu ouvres est mémorisée. En mémoire : '+ks.length+'.</div><div style="font-size:14px;margin:6px 0;line-height:1.5">'+ks.map(k=>(S[k].sx==='M'?'🐂 ':'🐄 ')+esc(S[k].nm)).join('<br>')+'</div><div style="margin-top:10px;font-weight:700">Lecture en lot</div><div style="font-size:14px">Colle la liste copiée dans MEUH (Réglages → 🧬 Lactanet), puis Démarrer. Tu peux arrêter et reprendre : les fiches déjà lues sont sautées.</div><textarea id="mta" style="width:100%;height:110px;font-size:14px;box-sizing:border-box"></textarea><div><button id="mgo" style="font-size:18px;padding:10px 14px;margin:2px">▶ Démarrer</button></div><button id="mdl" style="font-size:18px;padding:10px 14px;margin:2px">💾 Enregistrer le fichier</button> <button id="mcl" style="font-size:18px;padding:10px 14px;margin:2px">🗑 Vider</button> <button id="mx" style="font-size:18px;padding:10px 14px;margin:2px">Fermer</button><div id="mst" style="margin-top:8px"></div>';
+  const bt='font-size:18px;padding:10px 14px;margin:2px';
+  ov.innerHTML='<div style="font-size:20px;font-weight:800">MEUH : Lactanet</div><div style="margin:8px 0">Chaque page « Summary » (vache ou taureau, en français ou en anglais) que tu ouvres est mémorisée. En mémoire : '+ks.length+' · introuvables notés : '+nm+'.</div><div style="font-size:14px;margin:6px 0;line-height:1.5;max-height:120px;overflow:auto">'+ks.map(k=>(S[k].sx==='M'?'🐂 ':'🐄 ')+esc(S[k].nm)).join('<br>')+'</div><div style="margin-top:10px;font-weight:700">Lecture en lot</div><div style="font-size:14px">Colle la liste copiée dans MEUH (Réglages → 🧬 Lactanet), puis Démarrer. Tu peux arrêter et reprendre.</div><textarea id="mta" style="width:100%;height:100px;font-size:14px;box-sizing:border-box"></textarea><label style="display:block;margin:4px 0;font-size:14px"><input type="checkbox" id="mre"> Relire aussi les fiches déjà en mémoire</label><div><button id="mgo" style="'+bt+'">▶ Démarrer</button><button id="mts" style="'+bt+'">🔍 Tester le 1er numéro</button></div><button id="mdl" style="'+bt+'">💾 Enregistrer le fichier</button> <button id="mrt" style="'+bt+'">🔄 Retenter les introuvables</button> <button id="mcl" style="'+bt+'">🗑 Vider</button> <button id="mx" style="'+bt+'">Fermer</button><div id="mst" style="margin-top:8px;white-space:pre-wrap;font-size:14px"></div>';
   document.body.appendChild(ov);const g=i=>document.getElementById(i);g('mx').onclick=()=>{run=false;ov.remove()};
   try{navigator.clipboard.readText().then(t=>{if(/HO[A-Z0-9]{3}[MF]\d{5,}/i.test(t)&&!g('mta').value)g('mta').value=t}).catch(()=>{})}catch(e){}
-  g('mgo').onclick=async()=>{if(run){run=false;return}
-   const L=[...new Set(g('mta').value.split(/\n/).map(x=>x.split('|')[0].trim().toUpperCase()).filter(x=>/^HO[A-Z0-9]{3}[MF]\d{5,}$/.test(x)))];if(!L.length){g('mst').textContent='Aucun numéro trouvé dans la liste.';return}
-   run=true;g('mgo').textContent='⏹ Arrêter';let ok=0,bad=0,skip=0;const pre=location.pathname.indexOf('/fr/')===0?'/fr':'';
-   for(let i=0;i<L.length&&run;i++){const m=L[i].match(/^HO([A-Z0-9]{3})([MF])(\d+)$/),S0=get(),k0=m[2]+m[3];
-    g('mst').textContent='Lecture '+(i+1)+' / '+L.length+' · '+ok+' lues, '+bad+' introuvables, '+skip+' déjà lues';
-    if(S0[k0]&&S0[k0].dt&&Date.now()-S0[k0].dt<6048e5){skip++;continue}
-    const M0=gm();if(M0[k0]&&Date.now()-M0[k0]<2592e6){skip++;continue}
-    const u=pre+'/query/summary.php?breed=HO&country='+m[1]+'&sex='+m[2]+'&regnum='+m[3];let r=null;
-    try{const x=await fetch(u,{credentials:'include'});if(x.ok)r=parse(await x.text())}catch(e){}
-    if(!r||Object.keys(r.d).length<10){try{r=await viaFrame(u)}catch(e){r=null}}
-    if(r&&Object.keys(r.d).length>=10){const S=get();r.dt=Date.now();S[r.sx+r.reg]=r;put(S);ok++;const MM=gm();if(MM[k0]){delete MM[k0];pm(MM)}}else{bad++;const MM=gm();MM[k0]=Date.now();pm(MM)}
-    await new Promise(z=>setTimeout(z,600))}
-   run=false;g('mgo').textContent='▶ Démarrer';mk();g('mst').textContent='Terminé : '+ok+' lues, '+bad+' introuvables, '+skip+' déjà lues. Touche 💾 Enregistrer le fichier.'};
+  const pre=location.pathname.indexOf('/fr/')===0?'/fr':'',url=m=>pre+'/query/summary.php?breed=HO&country='+m[1]+'&sex='+m[2]+'&regnum='+m[3],
+   parseL=()=>[...new Set(g('mta').value.split(/\n/).map(x=>x.split('|')[0].trim().toUpperCase()).filter(x=>/^HO[A-Z0-9]{3}[MF]\d{5,}$/.test(x)))].map(x=>x.match(/^HO([A-Z0-9]{3})([MF])(\d+)$/));
+  g('mts').onclick=async()=>{const L=parseL();if(!L.length){g('mst').textContent='Colle d’abord la liste.';return}const u=url(L[0]);g('mst').textContent='Test de '+u+' …';
+   try{const x=await fetch(u,{credentials:'include'}),t=await x.text();let r=null;try{r=parse(t)}catch(e){}
+    g('mst').textContent='HTTP '+x.status+' · '+t.length+' octets\nanimal reconnu : '+(r?'oui ('+r.nm+')':'non')+'\ntraits lus : '+(r?Object.keys(r.d).length:0)+'\nsection Descriptive dans la page : '+(/descriptiveTraits/.test(t)?'oui':'non')+'\nDébut : '+t.replace(/\s+/g,' ').slice(0,160)}
+   catch(e){g('mst').textContent='Échec réseau : '+(e&&e.message||e)}};
+  g('mgo').onclick=async()=>{if(run){run=false;return}const L=parseL();if(!L.length){g('mst').textContent='Aucun numéro trouvé dans la liste.';return}
+   run=true;g('mgo').textContent='⏹ Arrêter';const re=g('mre').checked,C={ok:0,mem:0,known:0,miss:0,err:0},why={};let consec=0;
+   for(let i=0;i<L.length&&run;i++){const m=L[i],k0=m[2]+m[3],S0=get(),M0=gm();
+    g('mst').textContent='Lecture '+(i+1)+' / '+L.length+' · '+C.ok+' lues · '+C.miss+' introuvables · '+C.err+' erreurs';
+    if(!re&&S0[k0]&&S0[k0].dt){C.mem++;continue}
+    if(!re&&M0[k0]&&Date.now()-M0[k0]<6048e5){C.known++;continue}
+    const R=await one(url(m));
+    if(R.r){const S=get();R.r.dt=Date.now();S[R.r.sx+R.r.reg]=R.r;put(S);C.ok++;consec=0;if(M0[k0]){delete M0[k0];pm(M0)}}
+    else if(R.miss){C.miss++;consec=0;const MM=gm();MM[k0]=Date.now();pm(MM);why[R.miss]=(why[R.miss]||0)+1}
+    else{C.err++;consec++;why[R.err]=(why[R.err]||0)+1;if(consec>=5){g('mst').textContent='⛔ 5 échecs de suite ('+R.err+') : Lactanet bloque ou la connexion est coupée. Arrêt. Touche « 🔍 Tester le 1er numéro », puis réessaie plus tard.';break}}
+    await new Promise(z=>setTimeout(z,700))}
+   run=false;g('mgo').textContent='▶ Démarrer';mk();
+   if(consec<5)g('mst').textContent='Terminé : '+C.ok+' nouvelles fiches · '+C.mem+' déjà en mémoire · '+C.known+' introuvables déjà connus · '+C.miss+' introuvables (nouveaux) · '+C.err+' erreurs à retenter'+(Object.keys(why).length?'\n'+Object.keys(why).map(k=>'• '+k+' : '+why[k]).join('\n'):'')+'\nTouche 💾 Enregistrer le fichier.'};
+  g('mrt').onclick=()=>{pm({});g('mst').textContent='Introuvables effacés : ils seront relus au prochain Démarrer.'};
   g('mcl').onclick=()=>{if(confirm('Vider la mémoire ?')){put({});pm({});last='';ov.remove();mk()}};
-  g('mdl').onclick=()=>{if(!ks.length&&!Object.keys(gm()).length){g('mst').textContent='Rien à enregistrer.';return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,lac:S,miss:Object.keys(gm())})],{type:'application/json'}));a.download='meuh-lactanet.json';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),4000);g('mst').textContent='Fichier « meuh-lactanet.json » enregistré. Retourne dans MEUH : 📥 Importer.'}};
+  g('mdl').onclick=()=>{if(!ks.length&&!Object.keys(gm()).length){g('mst').textContent='Rien à enregistrer.';return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,ver:2,lac:get(),miss:Object.keys(gm())})],{type:'application/json'}));a.download='meuh-lactanet.json';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),4000);g('mst').textContent='Fichier « meuh-lactanet.json » enregistré. Retourne dans MEUH : 📥 Importer.'}};
  mk();cap();setInterval(()=>{mk();cap()},1500)}catch(e){alert('MEUH : '+e)}}
 function lacList(all){const L=[];let nb=0,nc=0;
  for(const c of (DB?DB.cows:[])){if(c.elim||!c.natl)continue;if(!all&&(Object.values(LAC.r).some(x=>x.sx==='F'&&x.reg===String(c.natl))||LAC.miss['F'+c.natl]))continue;L.push('HOCANF'+c.natl+'|'+(c.nom||c.num||''));nc++}
