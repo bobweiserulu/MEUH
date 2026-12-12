@@ -413,7 +413,7 @@ function nameForm(){const old=$('usrmod');if(old)old.remove();const d=document.c
  const go=()=>{if(!i.value.trim()){toast('Entre ton nom.');return}saveUser(i.value);d.remove();toast('Bonjour '+USER+' ✓',2000);if(tab==='saisies')saisies()};
  $('usr-ok').onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};$('usr-x').onclick=()=>d.remove()}
 setTimeout(()=>{if(!USER)nameForm()},1200);
-const BUILD='2026-12-12b';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
+const BUILD='2026-12-12c';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
 let FQ=0;
 
 /* ===== 🐂 Choix de taureau : inventaire de semence + aide au choix (page retirable : tout est ici + 5 branchements marqués SEM) ===== */
@@ -1965,7 +1965,7 @@ function rapExtra(){
  <h3>Vêlages prévus <span class="tag">${fut.reduce((s,k)=>s+(pv[k]||0),0)}</span></h3><div class="mut">Gestantes et taries, selon la date prévue (les retards comptent dans le mois courant)</div>${bars(fut,pv,'var(--bl)')}
  <h3>Répartition par lactation</h3>${lrows}`}
 /* ===== Rapport > Protocoles : taux de succès des saillies ===== */
-let RPG='gen';
+let RPG='gen',RAPY=null;
 let PHIST={};try{PHIST=JSON.parse(localStorage.getItem('dsa_phist')||'{}')||{}}catch(e){}
 const savePH=()=>{try{localStorage.setItem('dsa_phist',JSON.stringify(PHIST))}catch(e){}};
 /* Garde une trace de chaque protocole avec insémination (même si on le supprime ensuite) */
@@ -1986,13 +1986,14 @@ function rapProto(){
  const used=new Set(),byT={},runs=[];
  for(const [id,r] of Object.entries(PHIST)){
   const o={id,n:r.n,d:r.d,ok:0,no:0,wait:0,none:0,V:{ok:0,no:0},Ta:{ok:0,no:0}},L=[];
+  const later=cid=>Object.values(PHIST).some(q=>q.d>r.d&&q.ids.includes(cid));
   for(const cid of r.ids){const c=DB.cows.find(x=>x.id===cid);if(!c)continue;
    const gr=groups(c),g=gr.find(g=>g.some(b=>b.d>=r.d-2&&b.d<=r.d+3));
-   if(!g){if(r.d<=T-5)o.none++;else o.wait++;continue}
+   if(!g){if(later(cid)){o.no++;o[c.vela?'V':'Ta'].no++}else if(r.d<=T-5)o.none++;else o.wait++;continue}
    used.add(c.id+'|'+g[0].d);L.push([c,res(c,gr,g)])}
-  /* dès qu'une vache du protocole est confirmée, les autres non confirmées sont des échecs */
+  /* échec aussi si la vache est entrée depuis dans un protocole plus récent ; et dès qu'une vache du protocole est confirmée, les autres non confirmées sont des échecs */
   const anyOk=L.some(x=>x[1]==='ok');
-  for(const [c,s0] of L){const s=s0==='wait'&&anyOk?'no':s0;o[s]++;if(s!=='wait'){const k=c.vela?'V':'Ta';o[k][s]++}}
+  for(const [c,s0] of L){const s=s0==='wait'&&(anyOk||later(c.id))?'no':s0;o[s]++;if(s!=='wait'){const k=c.vela?'V':'Ta';o[k][s]++}}
   runs.push(o);
   const a=byT[r.n]||(byT[r.n]={n:r.n,ok:0,no:0,wait:0,none:0,runs:0,V:{ok:0,no:0},Ta:{ok:0,no:0}});
   a.runs++;for(const k of ['ok','no','wait','none'])a[k]+=o[k];for(const k of ['ok','no'])a.V[k]+=o.V[k],a.Ta[k]+=o.Ta[k]}
@@ -2014,7 +2015,7 @@ function rapProto(){
  ${list?`<h3>Chaque protocole <span class="tag">${runs.length}</span></h3>${list}`:''}`;
 }
 function rapport(){
- if(RPG==='pro'){$('info').textContent='Rapport · protocoles';$('m').innerHTML=rapBar()+rapProto();return}
+ if(RPG==='pro'){$('info').textContent='Rapport · protocoles';$('m').innerHTML=rapBar()+rapProto();if(RAPY!=null){const y=RAPY;RAPY=null;setTimeout(()=>scrollTo(0,y),30)}return}
  const T=todayN,f1=x=>x==null?'—':x.toFixed(1).replace('.',','),mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,med=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
  const first=[],open=[],serv=[],fert1=[],ivl=[],afc=[];
  for(const c of DB.cows){
@@ -3562,7 +3563,7 @@ $('m').onclick=e=>{
  const cm=e.target.closest('[data-cm]');if(cm){cal.m+=+cm.dataset.cm;if(cal.m<0){cal.m=11;cal.y--}if(cal.m>11){cal.m=0;cal.y++}rappels();return}
  const cd=e.target.closest('[data-cd]');if(cd){calSel=+cd.dataset.cd;rappels();return}
  const rpg=e.target.closest('[data-rpg]');if(rpg){RPG=rpg.dataset.rpg;rapport();return}
- const gor=e.target.closest('[data-gorun]');if(gor){const id=gor.dataset.gorun;if(pFin(PT.act.find(x=>x.id===id)))PRUN[id]='o';else delete PRUN[id];savePRUN();tab='proto';pSub='run';PK.open=false;list();setTimeout(()=>{const el=$('pr_'+id);if(el)el.scrollIntoView({block:'start'})},60);return}
+ const gor=e.target.closest('[data-gorun]');if(gor){const id=gor.dataset.gorun;if(pFin(PT.act.find(x=>x.id===id)))PRUN[id]='o';else delete PRUN[id];savePRUN();RAPY=scrollY;if(tab!=='proto'){tabHist.push(tab);tab='proto';pushNav()}tab='proto';hlTab();pSub='run';PK.open=false;list();setTimeout(()=>{const el=$('pr_'+id);if(el)el.scrollIntoView({block:'start'})},60);return}
  const rsb=e.target.closest('[data-rsub]');if(rsb){rpSub=rsb.dataset.rsub;rappels();return}
 const rz=e.target.closest('[data-rg]');if(rz){if(rz.dataset.rg==='reset'){RG={...RGDEF};saveRG();schedSoon()}else rgOpen=!rgOpen;regie();return}const rpb=e.target.closest('[data-rpr]');if(rpb){rpr=rpr===rpb.dataset.rpr?'all':rpb.dataset.rpr;recherche();return}const rc=e.target.closest('[data-rq]');if(rc){rq=rc.dataset.rq;const i=$('rq');if(i)i.value=rq;rupdate();return}const z=e.target.closest('[data-z]');if(z){if(z.dataset.z==='reset'){ZONES={...ZDEF};saveZ()}else optOpen=!optOpen;roulette();return}const o=e.target.closest('[data-open]');if(o){fiche(o.dataset.open);return}const d=e.target.closest('[data-c]');if(d){sel=d.dataset.c;roulette();return}const w=e.target.closest('[data-w]');if(w){rwin=+w.dataset.w;regie();return}const c=e.target.closest('.cow');if(c&&c.dataset.id)fiche(c.dataset.id)};
 $('q').oninput=e=>{q=e.target.value.trim();list()};
