@@ -419,7 +419,7 @@ function nameForm(){const old=$('usrmod');if(old)old.remove();const d=document.c
  const go=()=>{if(!i.value.trim()){toast('Entre ton nom.');return}saveUser(i.value);d.remove();toast('Bonjour '+USER+' ✓',2000);if(tab==='saisies')saisies()};
  $('usr-ok').onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};$('usr-x').onclick=()=>d.remove()}
 setTimeout(()=>{if(!USER)nameForm()},1200);
-const BUILD='2026-12-12h';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
+const BUILD='2026-12-12i';try{if(localStorage.getItem('dsa_build')!==BUILD){localStorage.setItem('dsa_build',BUILD);setTimeout(()=>toast('MEUH mise à jour ✓ ('+BUILD+')',4000),2600)}}catch(e){}
 let FQ=0;
 
 const SEMINV=[["200HO12399","Dropbox",1,"2"],["200HO12773","Mileage",9,"2"],["200HO12529","Havenofear",6,"2"],["200HO12340","Larson",3,"2"],["200HO13605","Coops",9,"2"],["200HO13669","Lestrange-P",1,"2"],["200HO13512","Currency-PP",3,"3"],["200HO13438","Ludwig",2,"3"],["200HO13560","Poweranger",7,"3"],["200HO12726","Anahita",10,"3"],["200HO13625","Partymix",11,"3"],["200HO13758","Boombox",11,"3"],["200HO13817","Pharell",12,"3"],["200AN10775","",13,"5"],["200AN10412","Flattop",15,"5"],["777HO13087","Proficient",5,"6"],["777HO13224","Edouard-PP",1,"6"]];
@@ -2185,8 +2185,8 @@ const savePLX=()=>{try{localStorage.setItem('dsa_plx',JSON.stringify(PLX))}catch
 let PLSORT={};try{PLSORT=JSON.parse(localStorage.getItem('dsa_plsort')||'{}')||{}}catch(e){}
 const savePLS=()=>{try{localStorage.setItem('dsa_plsort',JSON.stringify(PLSORT))}catch(e){}};
 const plToks=e=>{const b=effToks(e.it,e.s),x=PLX[pdKey(e)];return x&&x.extra&&x.extra.length?b.concat(x.extra):b};
-const PLS=[['orig','Original'],['jel','JEL'],['jds','JDS'],['vel','Vêlage'],['age','Âge']];
-function plVal(c,m){if(m==='jel')return jelOf(c);if(m==='jds')return c.sail?todayN-c.sail.d:null;if(m==='vel')return c.gest&&c.prevu?c.prevu-todayN:null;if(m==='age')return c.naiss?todayN-c.naiss:null;return null}
+const PLS=[['orig','Original'],['num','N°'],['jel','JEL'],['jds','JDS'],['vel','Vêlage'],['age','Âge']];
+function plVal(c,m){if(m==='num'){const n=parseInt(String(c.num).replace(/\D.*$/,''),10);return Number.isFinite(n)?n:null}if(m==='jel')return jelOf(c);if(m==='jds')return c.sail?todayN-c.sail.d:null;if(m==='vel')return c.gest&&c.prevu?c.prevu-todayN:null;if(m==='age')return c.naiss?todayN-c.naiss:null;return null}
 function plSub(c,m){const v=plVal(c,m);if(m==='orig')return'';if(v==null)return'—';return m==='jel'?v+' JEL':m==='jds'?v+' JDS':m==='vel'?(v<0?'retard '+(-v)+' j':'vêlage dans '+v+' j'):Math.floor(v/30.44)+' mois'}
 function plSort(L,SM){if(SM.m==='orig')return L.slice();const v=it=>it.c?plVal(it.c,SM.m):null;return L.map((c,i)=>[c,i]).sort((a,b)=>{const x=v(a[0]),y=v(b[0]);if(x==null&&y==null)return a[1]-b[1];if(x==null)return 1;if(y==null)return -1;return (x-y)*SM.d||a[1]-b[1]}).map(p=>p[0])}
 function plStore(){if(plKey&&plKey.startsWith('L:'))return NLISTS.find(x=>x.id===plKey.slice(2))||{};return PLX[plKey]||(PLX[plKey]={})}
@@ -2296,6 +2296,12 @@ function parseCows(text){
  return{toks:uniq,ok,bad};
 }
 const cowChips=toks=>{const r=parseCows(toks);return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${r.ok.map(c=>`<button class="chip" data-open="${c.id}">${c.num}</button>`).join('')}${r.bad.map(t=>`<span class="tag w" title="Introuvable parmi les vaches actives">${t} ?</span>`).join('')}</div>`};
+function ptShift(it,ns){const dl=ns-it.start;if(!dl||!Number.isFinite(dl))return false;it.start=ns;if(it.ov)for(const d in it.ov)if(it.ov[d]&&it.ov[d].date!=null)it.ov[d].date+=dl;return true}
+/* si toutes les journées ont été décalées du même nombre de jours une par une, on déplace plutôt le « Jour 1 » : mêmes dates, bons numéros de jour */
+function ptNorm(it){const t=tplOf(it.tpl);if(!t||!t.steps||!t.steps.length||!it.ov)return false;const ds=[...new Set(t.steps.map(s=>+s.d))];let k=null;
+ for(const d of ds){const o=it.ov[d];if(!o||o.date==null)return false;const x=o.date-(it.start+d-1);if(k==null)k=x;else if(x!==k)return false}
+ if(!k)return false;it.start+=k;for(const d of ds){const o=it.ov[d];delete o.date;if(!(o.add||[]).length&&!(o.rm||[]).length)delete it.ov[d]}return true}
+function ptNormAll(){let ch=false;for(const it of PT.act)if(ptNorm(it))ch=true;if(ch){savePT();schedSoon()}return ch}
 const dayNo=(it,s)=>stepD(it,s)-it.start+1;
 const stepD=(it,s)=>{const o=it.ov&&it.ov[s.d];return o&&o.date!=null?o.date:it.start+s.d-1};
 const effToks=(it,s)=>{const o=it.ov&&it.ov[s.d];if(!o||(!(o.add||[]).length&&!(o.rm||[]).length))return it.cows;const rm=new Set(o.rm||[]);return [...it.cows.filter(n=>!rm.has(n)),...(o.add||[]).filter(n=>!it.cows.includes(n))]};
@@ -2379,6 +2385,7 @@ const pInsD=it=>{const t=tplOf(it.tpl);if(!t||!t.steps||!t.steps.length)return i
 const pFin=it=>!!it&&todayN>=pInsD(it)+1;
 function pRunHtml(){
  if(!DB)return '<div class="empty">Importe d’abord ton fichier.</div>';
+ try{ptNormAll()}catch(e){}
  const evs=protoEvents();
  const card1=it=>{const t=tplOf(it.tpl);if(!t||!t.steps.length)return '';const fin=pFin(it),n=Math.max(...t.steps.map(s=>s.d)),j=todayN-it.start+1,
   st=j<1?`commence dans ${1-j} j`:j>n?'dernier jour passé':`jour ${j} sur ${n}`,
@@ -2386,7 +2393,7 @@ function pRunHtml(){
   const rows=es.map(e=>{const k=pdKey(e),dn=!!PDONE[k],col=(KIND[e.s.kind]||KIND.aut)[1],o=it.ov&&it.ov[e.s.d],moved=o&&o.date!=null,mod=o&&((o.add||[]).length||(o.rm||[]).length),
    late=!dn&&e.D<todayN,today=e.D===todayN,cnt=parseCows(effToks(it,e.s)).ok.length;
    return `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--ln)${dn?';opacity:.55':''}"><input type="checkbox" data-pdone="${k}" ${dn?'checked':''} style="width:28px;height:28px;flex:none;margin-top:2px"><div style="flex:1;min-width:0"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b style="color:${col}">J${dayNo(it,e.s)}</b><input type="date" class="zi" style="width:auto" data-pf="ovd" data-pi="${it.id}" data-psd="${e.s.d}" value="${iso(e.D)}">${moved?`<button data-ovreset="${it.id}|${e.s.d}" title="Remettre la date prévue">↺</button>`:''}${today?'<span class="tag w">aujourd’hui</span>':late?'<span class="tag w">en retard</span>':''}</div><div style="font-weight:700;margin-top:4px${dn?';text-decoration:line-through':''}">${escH(e.s.txt||'(étape sans texte)')}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button data-pkopen="${it.id}|${e.s.d}">👥 ${cnt} vache${cnt>1?'s':''}${mod?' ✎':''}</button><button data-plist="${k}">📋 Liste</button></div></div></div>`}).join('');
-  const cl=fin?PRUN[it.id]!=='o':!!PRUN[it.id];return `<div class="pcard" id="pr_${it.id}"><div data-prun="${it.id}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${cl?'▸':'▾'} ${escH(t.name)}</b><span class="tag">${nd} / ${es.length} faits</span></div><div class="mut">Jour 1 : ${fmt(it.start)} · ${st}</div></div><div style="margin-top:6px"><b>${parseCows(it.cows).ok.length} vaches</b> <button data-pkopen="${it.id}" style="margin-left:6px">＋ / − Vaches</button></div>${cowChips(it.cows)}${cl?'':`<div style="margin-top:8px">${rows}</div>`}${pChgHtml(it,es)}<div style="margin-top:10px;text-align:right"><button data-pdelinst="${it.id}"${PDELC===it.id?' class="on" style="background:var(--rd);border-color:var(--rd)"':''}>${PDELC===it.id?'Supprimer ?':'🗑 Supprimer le protocole'}</button></div></div>`};
+  const cl=fin?PRUN[it.id]!=='o':!!PRUN[it.id];return `<div class="pcard" id="pr_${it.id}"><div data-prun="${it.id}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${cl?'▸':'▾'} ${escH(t.name)}</b><span class="tag">${nd} / ${es.length} faits</span></div><div class="mut">Jour 1 : ${fmt(it.start)} · ${st}</div></div><div style="margin-top:6px"><b>${parseCows(it.cows).ok.length} vaches</b> <button data-pkopen="${it.id}" style="margin-left:6px">＋ / − Vaches</button></div>${cowChips(it.cows)}${cl?'':`<div style="margin-top:8px;padding:8px;border:1px solid var(--ln);border-radius:10px"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b>Jour 1 :</b><button data-pshift="${it.id}|-1">−1 j</button><input type="date" class="zi" style="width:auto" data-pf="start" data-pi="${it.id}" value="${iso(it.start)}"><button data-pshift="${it.id}|1">+1 j</button></div><div class="mut" style="font-size:12px;margin-top:4px">Déplace tout le protocole d’un coup : toutes les journées suivent et les numéros J restent justes.</div></div>`}${cl?'':`<div style="margin-top:8px">${rows}</div>`}${pChgHtml(it,es)}<div style="margin-top:10px;text-align:right"><button data-pdelinst="${it.id}"${PDELC===it.id?' class="on" style="background:var(--rd);border-color:var(--rd)"':''}>${PDELC===it.id?'Supprimer ?':'🗑 Supprimer le protocole'}</button></div></div>`};
  const srt=PT.act.slice().sort((a,b)=>b.start-a.start||(b.id>a.id?1:-1)),cur=srt.filter(it=>!pFin(it)),fin=srt.filter(pFin);
  const cards=cur.map(card1).join(''),cardsF=fin.map(card1).join('');
  return `<div class="mut" style="margin-bottom:8px">Touche le titre d’un protocole pour ouvrir ou fermer ses journées. Coche chaque journée quand les injections sont faites. Tu peux changer la date d’une journée et ajuster les vaches de cette seule journée (👥). « ＋ / − Vaches » change les vaches de tout le protocole.</div>`+(cards||'<div class="mut">Aucun protocole en cours. Va dans <b>Démarrer protocoles</b>.</div>')+(fin.length?`<h3>Protocoles terminés <span class="tag">${fin.length}</span></h3><div class="mut" style="margin-bottom:6px">Terminés un jour après l’insémination. Touche le titre pour revoir les journées.</div>${cardsF}`:'')}
@@ -2435,8 +2442,8 @@ function protoChange(el){
  if(f==='newstart'){PF.start=dayN(el.value)||todayN;return}
  if(f==='newcows'){PF.cows=el.value;protos();return}
  if(pi){const it=PT.act.find(x=>x.id===pi);if(!it)return;
-  if(f==='ovd'){const d=el.dataset.psd,nd=dayN(el.value);if(Number.isFinite(nd)){it.ov=it.ov||{};const o=it.ov[d]||(it.ov[d]={});if(nd===it.start+(+d)-1)delete o.date;else o.date=nd;if(o.date==null&&!(o.add||[]).length&&!(o.rm||[]).length)delete it.ov[d];savePT();schedSoon()}protos();return}
-  if(f==='start')it.start=dayN(el.value)||it.start;else if(f==='cows')it.cows=parseCows(el.value).toks;
+  if(f==='ovd'){const d=el.dataset.psd,nd=dayN(el.value);if(Number.isFinite(nd)){it.ov=it.ov||{};const o=it.ov[d]||(it.ov[d]={});if(nd===it.start+(+d)-1)delete o.date;else o.date=nd;if(o.date==null&&!(o.add||[]).length&&!(o.rm||[]).length)delete it.ov[d];ptNorm(it);savePT();schedSoon()}protos();return}
+  if(f==='start')ptShift(it,dayN(el.value)||it.start);else if(f==='cows')it.cows=parseCows(el.value).toks;
   savePT();schedSoon();protos();return}
  const t=tplOf(pt);if(!t)return;
  if(ps===undefined){if(f==='name'){t.name=el.value.trim()||t.name;savePT()}return}
@@ -2456,6 +2463,7 @@ function protoClick(e){
  if(b=e.target.closest('[data-pmod]')){const id=b.dataset.pmod;PMOD[id]=!PMOD[id];protos();return true}
  if(b=e.target.closest('[data-ovundo]')){const [id,d,kind,num]=b.dataset.ovundo.split('|'),it=PT.act.find(x=>x.id===id),o=it&&it.ov&&it.ov[d];if(o){o[kind]=(o[kind]||[]).filter(x=>String(x)!==num);if(o.date==null&&!(o.add||[]).length&&!(o.rm||[]).length)delete it.ov[d];savePT();schedSoon();protos()}return true}
  if(b=e.target.closest('[data-prun]')){const id=b.dataset.prun;if(pFin(PT.act.find(x=>x.id===id))){if(PRUN[id]==='o')delete PRUN[id];else PRUN[id]='o'}else if(PRUN[id])delete PRUN[id];else PRUN[id]=1;savePRUN();protos();return true}
+ if(b=e.target.closest('[data-pshift]')){const [id,n]=b.dataset.pshift.split('|'),it=PT.act.find(x=>x.id===id);if(it){ptShift(it,it.start+(+n));savePT();schedSoon();protos()}return true}
  if(b=e.target.closest('[data-ovreset]')){const [id,d]=b.dataset.ovreset.split('|'),it=PT.act.find(x=>x.id===id);if(it&&it.ov&&it.ov[d]){delete it.ov[d].date;if(!(it.ov[d].add||[]).length&&!(it.ov[d].rm||[]).length)delete it.ov[d];savePT();schedSoon();protos()}return true}
  if(b=e.target.closest('[data-pkv]')){PK.view=b.dataset.pkv;protos();return true}
  if(b=e.target.closest('[data-pkall]')){pkRows().forEach(c=>{if(!PK.sel.includes(c.num))PK.sel.push(c.num)});pkList();return true}
@@ -3271,6 +3279,25 @@ function velRows(){
 $('m').addEventListener('input',e=>{if(e.target.id==='vq'){vq=e.target.value;velRows()}else if(e.target.id==='vmo'){vmo=e.target.value;velRows()}else if(e.target.id==='nq'){nq=e.target.value;notesRows()}else if(e.target.id==='nfl'){nfl=e.target.value;notesRows()}});
 $('m').addEventListener('change',e=>{if(e.target.id==='lmsel'){LISTMODEL=e.target.value==='old'?'old':'f';try{localStorage.setItem('dsa_lm',LISTMODEL)}catch(x){}return}
  if(e.target.id==='vmo'){vmo=e.target.value;velRows()}else if(e.target.id==='nfl'){nfl=e.target.value;notesRows()}});
+/* ===== Roulette : zoom à deux doigts (pincer pour zoomer / dézoomer, un doigt pour déplacer quand c'est zoomé) ===== */
+let RZ={z:1,x:0,y:0,t:0};
+function rzView(sv){const b=sv._b;if(!b)return;if(RZ.z<=1.001){RZ.z=1;RZ.x=b[0];RZ.y=b[1]}else{const w=b[2]/RZ.z,h=b[3]/RZ.z;RZ.x=Math.min(Math.max(RZ.x,b[0]),b[0]+b[2]-w);RZ.y=Math.min(Math.max(RZ.y,b[1]),b[1]+b[3]-h)}
+ sv.setAttribute('viewBox',RZ.x+' '+RZ.y+' '+(b[2]/RZ.z)+' '+(b[3]/RZ.z));sv.style.touchAction=RZ.z>1?'none':'pan-y';const r=$('rzr');if(r)r.style.display=RZ.z>1?'':'none'}
+function rzBind(sv){const v=sv.getAttribute('viewBox').split(' ').map(Number);sv._b=v;if(RZ.z<=1){RZ.x=v[0];RZ.y=v[1]}
+ let g=null;const pt=(t,r)=>[t.clientX-r.left,t.clientY-r.top];
+ sv.addEventListener('touchstart',e=>{const r=sv.getBoundingClientRect();
+  if(e.touches.length===2){e.preventDefault();const a=pt(e.touches[0],r),b=pt(e.touches[1],r),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,w=v[2]/RZ.z,h=v[3]/RZ.z;
+   g={k:2,d0:Math.hypot(a[0]-b[0],a[1]-b[1])||1,z0:RZ.z,sx:RZ.x+mx/r.width*w,sy:RZ.y+my/r.height*h};RZ.t=Date.now()}
+  else if(e.touches.length===1&&RZ.z>1){const a=pt(e.touches[0],r);g={k:1,ax:a[0],ay:a[1],x0:RZ.x,y0:RZ.y,mv:false}}
+  else g=null},{passive:false});
+ sv.addEventListener('touchmove',e=>{if(!g)return;const r=sv.getBoundingClientRect();
+  if(g.k===2&&e.touches.length>=2){e.preventDefault();const a=pt(e.touches[0],r),b=pt(e.touches[1],r),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+   RZ.z=Math.min(6,Math.max(1,g.z0*d/g.d0));const w=v[2]/RZ.z,h=v[3]/RZ.z;RZ.x=g.sx-mx/r.width*w;RZ.y=g.sy-my/r.height*h;rzView(sv);RZ.t=Date.now()}
+  else if(g.k===1&&e.touches.length===1){const a=pt(e.touches[0],r),dx=a[0]-g.ax,dy=a[1]-g.ay;if(!g.mv&&Math.hypot(dx,dy)<8)return;g.mv=true;e.preventDefault();
+   const w=v[2]/RZ.z,h=v[3]/RZ.z;RZ.x=g.x0-dx/r.width*w;RZ.y=g.y0-dy/r.height*h;rzView(sv);RZ.t=Date.now()}},{passive:false});
+ const end=e=>{if(e.touches.length===0){if(g&&(g.k===2||g.mv))RZ.t=Date.now();g=null}};sv.addEventListener('touchend',end,{passive:true});sv.addEventListener('touchcancel',end,{passive:true});
+ const rb=$('rzr');if(rb)rb.onclick=ev=>{ev.stopPropagation();RZ.z=1;rzView(sv)}}
+window.addEventListener('click',e=>{if(RZ.t&&Date.now()-RZ.t<400&&e.target.closest&&e.target.closest('svg.wheel')){e.stopImmediatePropagation();e.preventDefault()}},true);
 function roulette(){
  if(!DB)return;
  if(rsub==='vel'){velPrev();return}
@@ -3311,15 +3338,15 @@ let selBox='',extraH=0;
    extraH=rows*24+14;
    selBox=`<rect x="-12" y="394" width="424" height="${rows*24+8}" rx="12" fill="var(--ln)" opacity=".55"/>`+chips.join('')}}
  const lg=Object.keys(CL).map(k=>`<span style="color:${CL[k][1]}${RSHOW[k]===false?';opacity:.4;text-decoration:line-through':''}">${CL[k][0]}: ${cnt[k]||0}</span>`).join('')+`<span>Total: ${tot}</span><span style="color:#e08a00${RSHOW.ref===false?';opacity:.4;text-decoration:line-through':''}">✕ Réformées: ${refs.length}</span>`;
- let det='<div class="mut" style="text-align:center">Touche un point pour voir la vache. Trait rouge en haut = aujourd’hui.</div>';
+ let det='<div class="mut" style="text-align:center">Touche un point pour voir la vache. Pince avec deux doigts pour zoomer. Trait rouge en haut = aujourd’hui.</div>';
  const row=c=>{const si=statusInfo(c),B=x=>`<b style="color:var(--tx);font-size:inherit">${x}</b>`;
  const sty=si?` style="border-left:6px solid ${si.col};border-radius:0;background:color-mix(in srgb, ${si.col} 13%, var(--card))"`:'';
  const right=si?`<span class="pill" style="background:${si.col}">${si.lab}</span>${si.sub?`<div class="psub">${si.sub}</div>`:''}${si.dl?`<div class="psub" style="color:var(--rd);font-weight:800">${si.dl}</div>`:''}<div class="psub">Ouvrir ›</div>`:'<span class="mut">Ouvrir ›</span>';
  const parts=[];if(c.vela)parts.push('vêlée '+fmt(c.vela)+' · '+B((T-c.vela)+' JEL'));if(c.lb)parts.push('saillie '+fmt(c.lb.d)+' · '+B((T-c.lb.d)+' JDS'));if(c.gest)parts.push('vêlage prévu '+fmt(c.prevu));
  return `<div class="cow" data-open="${c.id}"${sty}><div><b>${c.num}</b> ${c.nom}<div class="mut">${parts.join(' · ')}</div></div><div>${right}</div></div>`};
  if(sc)det=grp.length>1?`<div class="mut" style="margin:6px 0"><b>${grp.length} animaux à cet endroit</b> — touche-en un pour ouvrir sa fiche</div>`+grp.map(row).join(''):row(sc);
- $('m').innerHTML=rsubBar()+`<div class="lg">${lg}</div><div style="display:flex;gap:8px;align-items:center;margin:6px 0"><input id="rsq" type="search"${IM()} class="zi" style="flex:1;width:auto;min-width:0;text-align:left;padding:6px 10px;font-size:15px" placeholder="Chercher une vache (numéro ou nom)" autocomplete="off"><button data-z="toggle">⚙ Zones</button></div><div id="rsug"></div><div style="font-size:14px;margin:4px 0">Afficher : <label><input type="checkbox" data-rs="va" ${RSHOW.va===false?'':'checked'}> Vaches</label> &nbsp; <label><input type="checkbox" data-rs="ts" ${RSHOW.ts===false?'':'checked'}> Taures saillies</label> &nbsp; <label><input type="checkbox" data-rs="gen" ${RSHOW.gen===false?'':'checked'}> Génisses</label> &nbsp; <label><input type="checkbox" data-rs="vo" ${RSHOW.vo===false?'':'checked'}> Veaux</label> &nbsp; <label><input type="checkbox" data-rs="ref" ${RSHOW.ref===false?'':'checked'}> Réformées</label></div>${optOpen?zpanel():''}<svg class="wheel" viewBox="-15 -15 430 ${430+extraH}">${g}${selBox}</svg><div class="mut" style="text-align:center;font-size:12px">Barres : <b style="color:var(--gr)">verte</b> = début des saillies · <b style="color:var(--bl)">bleue</b> = début du Dx gestation · <b style="color:var(--pu)">mauve</b> = tarir (${ZONES.t} j avant le vêlage)</div>${det}`;
- $('info').textContent='Roulette · '+tot+' animaux actifs · fichier du '+DB.date;
+ $('m').innerHTML=rsubBar()+`<div class="lg">${lg}</div><div style="display:flex;gap:8px;align-items:center;margin:6px 0"><input id="rsq" type="search"${IM()} class="zi" style="flex:1;width:auto;min-width:0;text-align:left;padding:6px 10px;font-size:15px" placeholder="Chercher une vache (numéro ou nom)" autocomplete="off"><button data-z="toggle">⚙ Zones</button></div><div id="rsug"></div><div style="font-size:14px;margin:4px 0">Afficher : <label><input type="checkbox" data-rs="va" ${RSHOW.va===false?'':'checked'}> Vaches</label> &nbsp; <label><input type="checkbox" data-rs="ts" ${RSHOW.ts===false?'':'checked'}> Taures saillies</label> &nbsp; <label><input type="checkbox" data-rs="gen" ${RSHOW.gen===false?'':'checked'}> Génisses</label> &nbsp; <label><input type="checkbox" data-rs="vo" ${RSHOW.vo===false?'':'checked'}> Veaux</label> &nbsp; <label><input type="checkbox" data-rs="ref" ${RSHOW.ref===false?'':'checked'}> Réformées</label></div>${optOpen?zpanel():''}<svg class="wheel" viewBox="-15 -15 430 ${430+extraH}">${g}${selBox}</svg><div id="rzr" style="display:none;text-align:center;margin:2px 0"><button style="min-height:40px">⟲ Dézoomer</button></div><div class="mut" style="text-align:center;font-size:12px">Barres : <b style="color:var(--gr)">verte</b> = début des saillies · <b style="color:var(--bl)">bleue</b> = début du Dx gestation · <b style="color:var(--pu)">mauve</b> = tarir (${ZONES.t} j avant le vêlage)</div>${det}`;
+ $('info').textContent='Roulette · '+tot+' animaux actifs · fichier du '+DB.date;{const sv=document.querySelector('svg.wheel');if(sv){rzBind(sv);rzView(sv)}}
 }
 
 let rpr='all';
